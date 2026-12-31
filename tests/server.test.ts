@@ -265,7 +265,7 @@ test('job search drops unrelated, expired and repeated listings, and respects co
   const asked: string[] = [];
   vi.stubGlobal('fetch', async (url: string) => {
     asked.push(String(url));
-    if (/boards\/fastly\/jobs\/\d/.test(String(url))) return Response.json({ content: '&lt;p&gt;SQL&lt;/p&gt;' });
+    if (/boards\/fastly\/jobs\/\d/.test(String(url))) return Response.json({ content: '&lt;p&gt;SQL&lt;/p&gt;&lt;p&gt;We can sponsor visas.&lt;/p&gt;' });
     if (String(url).includes('smartrecruiters')) {
       if (/postings\/s1/.test(String(url))) return Response.json({ jobAd: { sections: { jobDescription: { text: '<p>SQL</p>' } } } });
       const own = String(url).includes('AccorHotel') && String(url).includes('country=ng');
@@ -291,7 +291,10 @@ test('job search drops unrelated, expired and repeated listings, and respects co
   });
   const res = await call('/api/search-jobs?q=Sr%20Data%20Engineer&country=NG', { headers: { Cookie } });
   const { jobs } = (await res.json()) as { jobs: { title: string; source: string }[] };
-  expect(jobs.map((j) => j.title).sort()).toEqual(['Data Engineer III', 'Data Engineer, Hotels', 'Senior Data Engineer', 'Staff Data Engineer']);
+  expect(jobs.map((j) => j.title).sort()).toEqual(['Data Engineer III', 'Senior Data Engineer', 'Staff Data Engineer']);
+  // The hotel job is neither remote nor sponsored, so it is left out.
+  expect(asked.some((u) => u.includes('postings/s1'))).toBe(true);
+  expect(jobs.find((j) => j.title.startsWith('Staff'))).toMatchObject({ remote: false, visa: 'stated' });
   expect(jobs.find((j) => j.title.startsWith('Staff'))?.source).toBe('Fastly careers');
   expect(asked.some((u) => u.includes('himalayas') && u.includes('q=Data+Engineer&'))).toBe(true);
   expect(asked.some((u) => u.includes('country=NG'))).toBe(true);

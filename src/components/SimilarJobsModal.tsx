@@ -40,8 +40,8 @@ const MAX_KEPT = 60;
 
 const STATUS = { draft: 'Started', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer' };
 
-const listing = ({ id, title, company, location, url, description, source, sourceUrl, salary, remote, postedAt, relevance }: JobListing): JobListing => ({
-  id, title, company, location, url, description, source, sourceUrl, salary, remote, postedAt, relevance,
+const listing = ({ id, title, company, location, url, description, source, sourceUrl, salary, remote, visa, visaNote, postedAt, relevance }: JobListing): JobListing => ({
+  id, title, company, location, url, description, source, sourceUrl, salary, remote, visa, visaNote, postedAt, relevance,
 });
 
 const fitOf = (score: number | null) =>
@@ -52,6 +52,24 @@ const fitOf = (score: number | null) =>
       : score >= 35
         ? { level: 'mid', label: 'Fair match' }
         : { level: 'low', label: 'Weak match' };
+
+const JobTags = ({ job }: { job: JobListing }) =>
+  (job.remote || job.visa) && (
+    <span className="job-tags">
+      {job.remote && <b className="tag-remote">Fully remote</b>}
+      {job.visa === 'stated' && <b className="tag-visa">Visa help offered</b>}
+      {job.visa === 'possible' && <b className="tag-ask">Visa possible, ask</b>}
+    </span>
+  );
+
+/** Employers that hire from abroad but whose own sites can't be searched from here. */
+const ELSEWHERE = [
+  ['KPMG Malta', 'https://kpmgmalta.peoplehr.net/jobboard'],
+  ['ASML', 'https://www.asml.com/en/careers'],
+  ['Booking.com', 'https://careers.booking.com/'],
+  ['Philips', 'https://www.careers.philips.com/global/en'],
+  ['Emirates Group', 'https://www.emiratesgroupcareers.com/'],
+];
 
 const Dial = ({ score }: { score: number }) => (
   <svg className={`job-dial fit-${fitOf(score).level}`} viewBox="0 0 80 80" aria-hidden="true">
@@ -68,6 +86,7 @@ const advertBody = (job: JobListing) =>
   job.description.replace(/^[^\n]*\n+/, (first) => (first.startsWith(job.title) ? '' : first)).replace(/\n{3,}/g, '\n\n');
 
 function posted(at: number): string {
+  if (!at) return 'Date not given';
   const days = Math.floor((Date.now() - at) / 86_400_000);
   if (days < 1) return 'Posted today';
   if (days > 365) return 'Listed over a year ago and still open';
@@ -95,7 +114,7 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
 }) => {
   const [query, setQuery] = useState(find.query);
   const [country, setCountry] = useState(find.country);
-  const [place, setPlace] = useState<'any' | 'remote' | 'office'>('any');
+  const [place, setPlace] = useState<'any' | 'remote' | 'stated' | 'possible'>('any');
   const [days, setDays] = useState(0);
   const [order, setOrder] = useState<'match' | 'newest'>('match');
   const [now] = useState(() => Date.now());
@@ -173,7 +192,7 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
   const mine = useMemo(() => kept.map((k) => assessJob(k, resume, excludedSkills)), [kept, resume, excludedSkills]);
   const searches = suggestedSearches(resume);
   const visible = (jobs ?? [])
-    .filter((j) => place === 'any' || j.remote === (place === 'remote'))
+    .filter((j) => place === 'any' || (place === 'remote' ? j.remote : j.visa === place))
     .filter((j) => !days || now - j.postedAt <= days * 86_400_000);
   if (order === 'newest') visible.sort((a, b) => b.postedAt - a.postedAt);
   const shown = view === 'mine' ? mine : visible;
@@ -284,10 +303,11 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
               <strong role="status">
                 {visible.length} {visible.length === 1 ? 'job' : 'jobs'}
               </strong>
-              <select className="select-sm" aria-label="Workplace" value={place} onChange={(e) => setPlace(e.target.value as typeof place)}>
-                <option value="any">Remote or office</option>
-                <option value="remote">Remote only</option>
-                <option value="office">Office or hybrid</option>
+              <select className="select-sm" aria-label="Remote or visa" value={place} onChange={(e) => setPlace(e.target.value as typeof place)}>
+                <option value="any">Remote or visa</option>
+                <option value="remote">Fully remote</option>
+                <option value="stated">Visa help offered</option>
+                <option value="possible">Visa possible, ask</option>
               </select>
               <select className="select-sm" aria-label="Date posted" value={days} onChange={(e) => setDays(Number(e.target.value))}>
                 <option value={0}>Any date</option>
@@ -323,8 +343,8 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
                   : jobs?.length
                     ? 'Loosen a filter to see the rest.'
                     : jobs
-                      ? 'Try a shorter job title, or any country.'
-                      : 'Each job is scored against your resume.'}
+                      ? 'Only fully remote jobs and jobs with a visa route are shown. Try a shorter title, or any country.'
+                      : 'Fully remote jobs and jobs with a visa route, scored against your resume.'}
               </p>
               {view === 'mine' ? (
                 <button type="button" className="btn btn-primary" onClick={() => setView('find')}>
@@ -360,8 +380,8 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
                           <span>{job.company}</span>
                           <span className="job-row-place">
                             {job.location}
-                            {job.remote && !/remote/i.test(job.location) && ' (Remote)'}
                           </span>
+                          <JobTags job={job} />
                           {(status || isStarted(job) || (view === 'find' && isKept(job))) && (
                             <em>{status ? STATUS[status] : isStarted(job) ? 'Started' : 'Saved'}</em>
                           )}
@@ -391,6 +411,8 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
                   </div>
                   {open.matchScore !== null && <Dial score={open.matchScore} />}
                 </header>
+                <JobTags job={open} />
+                {open.visaNote && <p className="job-visa-note">{open.visaNote}</p>}
                 <div className="finder-actions">
                   <button type="button" className="btn btn-accent" onClick={() => prepare(open)}>
                     {isStarted(open) ? (statusOf(open) && statusOf(open) !== 'draft' ? 'View application' : 'Continue applying') : 'Prepare application'}
@@ -445,6 +467,17 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
             </div>
           )}
           <p className="job-credit">
+            Worth checking yourself:{' '}
+            {ELSEWHERE.map(([name, url], i) => (
+              <React.Fragment key={name}>
+                {i > 0 && ', '}
+                <a href={url} target="_blank" rel="noopener noreferrer">
+                  {name}
+                </a>
+              </React.Fragment>
+            ))}
+            .
+            <br />
             Jobs from employers’ own careers pages, NHS Jobs,{' '}
             <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">
               Himalayas

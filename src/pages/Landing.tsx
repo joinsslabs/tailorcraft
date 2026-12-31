@@ -19,7 +19,7 @@ const FREE = [
 ];
 const PRO = [
   'Everything in Free',
-  'Live jobs from about 150 employers’ careers pages and three job boards',
+  'Fully remote jobs, and jobs with a visa route, from about 200 employers and three job boards',
   'Every advert scored, with your skills and gaps marked in it',
   'Save jobs and pick up any application later',
   'Apply assistant that tailors your resume, letter and answers',
@@ -41,6 +41,7 @@ export function Landing({ user }: { user: User | null }) {
         </Go>
         <nav>
           <a href="#how">How it works</a>
+          <a href="#find">Remote and visa jobs</a>
           <a href="#pricing">Pricing</a>
           <Go to={appPath} className="btn btn-outline">
             {user ? 'Open app' : 'Sign in'}
@@ -60,6 +61,9 @@ export function Landing({ user }: { user: User | null }) {
             <Go to={appPath} className="btn btn-accent">
               Check my resume
             </Go>
+            <a href="#find" className="find-news">
+              New: remote and visa jobs
+            </a>
           </div>
           <TowerArt />
         </section>
@@ -91,18 +95,19 @@ export function Landing({ user }: { user: User | null }) {
           </article>
         </section>
 
-        <section className="find">
+        <section className="find" id="find">
           <div>
-            <h2>Pro finds the jobs, then helps you apply</h2>
+            <h2>Work from anywhere, or move for the job</h2>
             <p>
-              Live jobs in every field, ranked against your resume. Pick one and the apply assistant
-              tailors your resume, drafts your answers and fills in the form.
+              Pro shows only fully remote jobs and jobs with a visa route, ranked against your resume.
+              Then it tailors your resume, drafts your answers and fills in the form.
             </p>
           </div>
           <ApplyArt />
           <p className="find-where">
-            Searches the careers pages of about 150 employers, including Accor, H&amp;M, AECOM, Bosch and Stripe, plus
-            NHS Jobs, Himalayas and Jobicy.
+            Searches about 200 employers, including Accor, AECOM, Dynatrace, Luxoft and Monzo, plus NHS Jobs, Himalayas
+            and Jobicy. “Visa help offered” means the employer says so. They decide who they sponsor, so confirm it before
+            you accept.
           </p>
         </section>
 

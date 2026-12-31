@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Calculator, Check, ChefHat, Stethoscope, Zap, type LucideIcon } from 'lucide-react';
+import { Calculator, Check, ChefHat, Code, Stethoscope, type LucideIcon } from 'lucide-react';
 import { LOOKS } from './looks';
 import { Person } from './Person';
 
@@ -109,7 +109,7 @@ type Pick = {
   icon: LucideIcon;
   who: number;
   name: string;
-  jobs: { title: string; place: string; score: number; skills: string[] }[];
+  jobs: { title: string; place: string; tag: 'remote' | 'visa' | 'ask'; score: number; skills: string[] }[];
   experience: string;
 };
 const PICKS: Pick[] = [
@@ -119,35 +119,23 @@ const PICKS: Pick[] = [
     who: 4,
     name: 'Amara Bello',
     jobs: [
-      { title: 'Registered Nurse, Rehabilitation', place: 'Melbourne, Australia', score: 84, skills: ['Wound Care', 'Triage', 'IV Therapy'] },
-      { title: 'Staff Nurse, Surgical Ward', place: 'Leeds, United Kingdom', score: 71, skills: ['Patient Care', 'Discharge Planning'] },
-      { title: 'Community Nurse', place: 'Cardiff, United Kingdom', score: 58, skills: ['Care Coordination'] },
+      { title: 'Staff Nurse, Surgical Ward', place: 'Leeds, United Kingdom', tag: 'visa', score: 84, skills: ['Wound Care', 'Triage', 'IV Therapy'] },
+      { title: 'Telehealth Nurse', place: 'Anywhere', tag: 'remote', score: 71, skills: ['Patient Care', 'Triage'] },
+      { title: 'Clinic Nurse', place: 'Dubai, United Arab Emirates', tag: 'ask', score: 58, skills: ['Care Coordination'] },
     ],
     experience: 'I look after 12 patients a shift on a surgical ward.',
   },
   {
-    job: 'Chef',
-    icon: ChefHat,
-    who: 2,
-    name: 'Tunde Adeyemi',
-    jobs: [
-      { title: 'Chef de Partie', place: 'Sydney, Australia', score: 79, skills: ['Food Safety', 'Stock Control', 'Pastry'] },
-      { title: 'Sous Chef', place: 'Dubai, United Arab Emirates', score: 66, skills: ['Menu Planning', 'Cost Control'] },
-      { title: 'Demi Chef', place: 'Paris, France', score: 61, skills: ['Food Preparation'] },
-    ],
-    experience: 'I run the grill section for 180 covers a night.',
-  },
-  {
-    job: 'Electrician',
-    icon: Zap,
+    job: 'Engineer',
+    icon: Code,
     who: 2,
     name: 'Kofi Mensah',
     jobs: [
-      { title: 'Maintenance Electrician', place: 'Manchester, United Kingdom', score: 82, skills: ['Fault Finding', 'Wiring Regulations'] },
-      { title: 'Electrician', place: 'New York, United States', score: 68, skills: ['Electrical Installation', 'Power Tools'] },
-      { title: 'Building Services Technician', place: 'Toronto, Canada', score: 53, skills: ['Fire Alarm Systems'] },
+      { title: 'Java Engineer', place: 'Krakow, Poland', tag: 'visa', score: 82, skills: ['Java', 'SQL', 'Kafka'] },
+      { title: 'Backend Engineer', place: 'Anywhere in Africa', tag: 'remote', score: 74, skills: ['Python', 'REST APIs'] },
+      { title: 'Platform Engineer', place: 'Amsterdam, Netherlands', tag: 'ask', score: 61, skills: ['Kubernetes'] },
     ],
-    experience: 'I maintain the power and lighting in 14 buildings.',
+    experience: 'I run payment services that handle 2 million calls a day.',
   },
   {
     job: 'Accountant',
@@ -155,13 +143,31 @@ const PICKS: Pick[] = [
     who: 4,
     name: 'Zainab Yusuf',
     jobs: [
-      { title: 'Financial Accountant', place: 'Lagos, Nigeria', score: 81, skills: ['IFRS', 'Month-end Close', 'Excel'] },
-      { title: 'Senior Accountant', place: 'Remote', score: 69, skills: ['General Ledger', 'Forecasting'] },
-      { title: 'Payroll Accountant', place: 'Nairobi, Kenya', score: 57, skills: ['Payroll'] },
+      { title: 'Senior Accountant', place: 'Anywhere', tag: 'remote', score: 81, skills: ['IFRS', 'Month-end Close', 'Excel'] },
+      { title: 'Audit Senior', place: 'Valletta, Malta', tag: 'visa', score: 69, skills: ['Auditing', 'IFRS'] },
+      { title: 'Financial Accountant', place: 'Abu Dhabi, United Arab Emirates', tag: 'ask', score: 57, skills: ['General Ledger'] },
     ],
     experience: 'I close the books for three companies in five days.',
   },
+  {
+    job: 'Chef',
+    icon: ChefHat,
+    who: 2,
+    name: 'Tunde Adeyemi',
+    jobs: [
+      { title: 'Chef de Partie', place: 'Dubai, United Arab Emirates', tag: 'ask', score: 79, skills: ['Food Safety', 'Stock Control', 'Pastry'] },
+      { title: 'Sous Chef', place: 'Dublin, Ireland', tag: 'visa', score: 66, skills: ['Menu Planning', 'Cost Control'] },
+      { title: 'Recipe Developer', place: 'Anywhere', tag: 'remote', score: 52, skills: ['Food Preparation'] },
+    ],
+    experience: 'I run the grill section for 180 covers a night.',
+  },
 ];
+
+const TAGS = {
+  remote: ['tag-remote', 'Fully remote'],
+  visa: ['tag-visa', 'Visa help offered'],
+  ask: ['tag-ask', 'Visa possible, ask'],
+} as const;
 
 /** The visitor picks a job and sees what a search and a filled form look like. All of it is made up. */
 export function ApplyArt() {
@@ -178,7 +184,7 @@ export function ApplyArt() {
       </div>
       <div className="art-apply" key={picked}>
         <div className="art-jobs">
-          {jobs.map(({ title, place, score, skills }) => (
+          {jobs.map(({ title, place, tag, score, skills }) => (
             <div key={title} className="art-job-card">
               <span className="art-job-icon">
                 <Icon size={24} aria-hidden="true" />
@@ -186,6 +192,7 @@ export function ApplyArt() {
               <div>
                 <strong>{title}</strong>
                 <span>{place}</span>
+                <span className={`art-tag ${TAGS[tag][0]}`}>{TAGS[tag][1]}</span>
                 <ul>
                   {skills.map((s) => (
                     <li key={s}>

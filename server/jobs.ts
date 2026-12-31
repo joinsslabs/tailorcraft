@@ -1,5 +1,6 @@
 import { requirePro, requireUser } from './auth';
-import { EMPLOYERS, SMART_EMPLOYERS, locationCovers } from './employers';
+import { ASHBY_EMPLOYERS, DUTCH_SPONSORS, EMPLOYERS, SMART_EMPLOYERS, VISA_BOARDS, locationCovers } from './employers';
+import { fullyRemote, visaStance } from './visa';
 import { HttpError, json, rateLimit, type Env } from './http';
 import { publicFetch } from './public-fetch';
 
@@ -270,6 +271,8 @@ export interface Listing {
   sourceUrl: string;
   salary: string;
   remote: boolean;
+  visa?: 'stated' | 'possible';
+  visaNote?: string;
   postedAt: number;
   /** How well the job title matches the search, from 0 to 1. */
   relevance: number;
@@ -317,9 +320,12 @@ const levelOf = (title: string) =>
   /\b(junior|jr|entry|intern|graduate)\b/i.test(title) ? 0 : /\b(staff|principal|distinguished)\b/i.test(title) ? 3 : /\b(senior|sr|lead)\b/i.test(title) ? 2 : 1;
 
 const MIN_RELEVANCE = 0.6;
-const MAX_PER_EMPLOYER = 4;
-const MAX_FROM_EMPLOYERS = 40;
-const MAX_FROM_NHS = 12;
+const MAX_PER_EMPLOYER = 8;
+/** Adverts read per search: likely ones first, then a few from employers that rarely sponsor. */
+const MAX_LIKELY = 90;
+const MAX_UNLIKELY = 30;
+/** NHS adverts read per search. Only those that welcome sponsored applicants are kept. */
+const MAX_FROM_NHS = 48;
 const DAY = 24 * HOUR;
 
 function salaryText(min?: number | null, max?: number | null, currency?: string | null, period?: string | null) {
@@ -347,8 +353,16 @@ interface GreenhouseJob {
 interface Opening {
   id: string; employer: string; title: string; company: string; location: string; url: string; postedAt: number;
   remote: boolean;
+  /** What the employer says about visas outside the advert. */
+  visaNote?: string;
+  /** The employer states visa help outright, rather than only relocation or help for some roles. */
+  visaStated?: boolean;
   /** Fetches the full advert, which is only worth doing for the openings that are shown. */
   advert: () => Promise<string>;
+}
+interface AshbyJob {
+  id: string; title: string; location?: string; secondaryLocations?: { location?: string }[]; publishedAt?: string;
+  isListed?: boolean; isRemote?: boolean; workplaceType?: string | null; jobUrl: string; descriptionPlain?: string;
 }
 interface SmartJob {
   id: string; name: string; releasedDate?: string; company?: { name?: string };
@@ -360,7 +374,7 @@ let openings: { list: Promise<Opening[]>; expires: number } | null = null;
 
 function employerOpenings(): Promise<Opening[]> {
   if (openings && openings.expires > Date.now()) return openings.list;
-  const list = Promise.all(
+  const greenhouse = Promise.all(
     EMPLOYERS.map(async (board) => {
       const data = await getJson<{ jobs?: GreenhouseJob[] }>(`https://boards-api.greenhouse.io/v1/boards/${board}/jobs`);
       return (data?.jobs ?? [])
@@ -378,13 +392,117 @@ function employerOpenings(): Promise<Opening[]> {
             (await getJson<{ content?: string }>(`https://boards-api.greenhouse.io/v1/boards/${board}/jobs/${j.id}`, 3600))?.content ?? '',
         }));
     })
-  ).then((all) => {
-    const flat = all.flat();
+  );
+  const list = Promise.all([greenhouse, ashbyOpenings()]).then(([all, ashby]) => {
+    const flat = [...all.flat(), ...ashby];
     if (!flat.length) openings = null; // Nothing answered, so ask again next time.
     return flat;
   });
   openings = { list, expires: Date.now() + HOUR };
   return list;
+}
+
+async function ashbyOpenings(): Promise<Opening[]> {
+  const all = await Promise.all(
+    ASHBY_EMPLOYERS.map(async (employer) => {
+      const data = await getJson<{ jobs?: AshbyJob[] }>(`https://api.ashbyhq.com/posting-api/job-board/${employer}`);
+      return (data?.jobs ?? [])
+        .filter((j) => j.isListed !== false && j.jobUrl)
+        .map((j) => ({
+          id: `as-${j.id}`,
+          employer,
+          title: j.title.trim(),
+          company: employer[0].toUpperCase() + employer.slice(1),
+          location: [j.location, ...(j.secondaryLocations ?? []).map((l) => l.location)].filter(Boolean).slice(0, 4).join('; ') || 'Not stated',
+          url: j.jobUrl,
+          postedAt: Date.parse(j.publishedAt || '') || Date.now(),
+          remote: Boolean(j.isRemote) && j.workplaceType !== 'Hybrid' && j.workplaceType !== 'OnSite',
+          advert: async () => j.descriptionPlain || '',
+        }));
+    })
+  );
+  return all.flat();
+}
+
+const pages = new Map<string, { value: Promise<unknown>; expires: number }>();
+/** What was read from a page, kept for a while so that searches don't ask for it again. Only the result is held, not the page. */
+function fromPage<T>(url: string, minutes: number, read: (html: string) => T): Promise<T | null> {
+  const held = pages.get(url);
+  if (held && held.expires > Date.now()) return held.value as Promise<T | null>;
+  if (pages.size >= 600) pages.delete(pages.keys().next().value!);
+  const value = fetchPage(new URL(url))
+    .then(async (res) => (res.ok ? read(await readCapped(res)) : null))
+    .catch(() => null);
+  pages.set(url, { value, expires: Date.now() + minutes * 60_000 });
+  void value.then((v) => v ?? pages.delete(url));
+  return value;
+}
+
+/** Luxoft marks the roles it will relocate people for. */
+export function readLuxoft(html: string): Omit<Opening, 'advert'>[] {
+  return html
+    .split(/<a href="(?=\/jobs\/[a-z0-9-]+-\d+" class="jobs__list__job")/)
+    .slice(1)
+    .map((block) => {
+      const path = block.slice(0, block.indexOf('"'));
+      const lines = stripHtml(block.slice(block.indexOf('>') + 1).split('jobs__list__job__buttons')[0]).split('\n').map((l) => l.trim()).filter(Boolean);
+      const tags = [...block.matchAll(/class="body-s-regular[^"]*">\s*([^<]*?)\s*</g)].map((m) => decodeEntities(m[1]));
+      const [city = '', country = ''] = tags;
+      return {
+        id: `lx-${path.match(/\d+$/)}`,
+        employer: 'luxoft',
+        title: lines[0] ?? '',
+        company: 'Luxoft',
+        location: city.includes(country) ? city : `${city}, ${country}`,
+        url: `https://career.luxoft.com${path}`,
+        postedAt: 0,
+        remote: /^remote/i.test(city),
+        visaNote: tags.some((t) => /relocation friendly/i.test(t))
+          ? 'Luxoft marks this role “Relocation friendly”. Ask if that includes a visa.'
+          : /poland/i.test(country)
+            ? 'Luxoft says it gives visa and travel support to people moving to its offices in Poland. Ask if this role qualifies.'
+            : undefined,
+      };
+    })
+    .filter((j) => j.title);
+}
+
+async function luxoftOpenings(words: string): Promise<Opening[]> {
+  const list = await fromPage(`https://career.luxoft.com/jobs?${new URLSearchParams({ perPage: '60', keyword: words })}`, 60, readLuxoft);
+  return (list ?? []).map((j) => ({
+    ...j,
+    advert: async () => (await fromPage(j.url, 360, (page) => fromHtml(page)?.description ?? '')) ?? '',
+  }));
+}
+
+/** Dynatrace's own pages say it helps people move to Austria, so its Austrian openings count. */
+async function dynatraceOpenings(): Promise<Opening[]> {
+  const urls = await fromPage('https://apply.careers.dynatrace.com/sitemap.xml', 360, (map) =>
+    [...map.matchAll(/<loc>(https:\/\/apply\.careers\.dynatrace\.com\/job\/[^<]*(?:Linz|Vienna|Graz|Klagenfurt|Innsbruck|Hagenberg)[^<]*)<\/loc>/g)]
+      .slice(0, 40)
+      .map((m) => decodeEntities(m[1]))
+  );
+  const found = await Promise.all(
+    (urls ?? []).map((url) => fromPage(url, 360, (page) => {
+      const title = stripHtml(page.match(/itemprop="title"[^>]*>([\s\S]*?)<\/span>/)?.[1] ?? '').trim();
+      const text = page.split('class="jobdescription">')[1]?.split(/class="(?:applylink|jobfooter|btn-social)/i)[0] ?? '';
+      if (!title || !text) return [];
+      return [{
+        id: `dt-${url.match(/(\d+)\/?$/)?.[1]}`,
+        employer: 'dynatrace',
+        title,
+        company: 'Dynatrace',
+        location: `${page.match(/itemprop="addressLocality" content="([^"]+)"/)?.[1] ?? 'Linz'}, Austria`,
+        url,
+        postedAt: Date.parse(page.match(/itemprop="datePosted" content="([^"]+)"/)?.[1] ?? '') || Date.now(),
+        remote: false,
+        visaNote: 'Dynatrace says it helps people move to Austria, including the visa. Check that it covers this role.',
+        visaStated: true,
+        advert: async () => text,
+      }];
+    }))
+  );
+  return found.flatMap((f) => f ?? []);
 }
 
 async function smartOpenings(words: string, country: string): Promise<Opening[]> {
@@ -397,7 +515,7 @@ async function smartOpenings(words: string, country: string): Promise<Opening[]>
         id: `sr-${j.id}`,
         employer,
         title: j.name.trim(),
-        company: j.company?.name || employer,
+        company: (j.company?.name || employer).replace(/^AccorHotel$/, 'Accor'),
         location: (j.location?.fullLocation || j.location?.city || 'Not stated').replace(/(?:\s*,)+\s*/g, ', '),
         url: `https://jobs.smartrecruiters.com/${employer}/${j.id}`,
         postedAt: Date.parse(j.releasedDate || '') || Date.now(),
@@ -431,7 +549,7 @@ export function nhsAdvert(text: string): string {
 async function nhsJobs(q: string, words: string): Promise<(Listing & { expiresAt: number })[]> {
   let xml = '';
   try {
-    const res = await fetch(`https://www.jobs.nhs.uk/api/v1/search_xml?${new URLSearchParams({ keyword: words, page: '1' })}`, {
+    const res = await fetch(`https://www.jobs.nhs.uk/api/v1/search_xml?${new URLSearchParams({ keyword: words, page: '1', limit: '100' })}`, {
       signal: AbortSignal.timeout(8000),
     });
     if (res.ok) xml = await readCapped(res);
@@ -462,9 +580,17 @@ async function nhsJobs(q: string, words: string): Promise<(Listing & { expiresAt
     .slice(0, MAX_FROM_NHS);
   return Promise.all(
     best.map(async (j) => {
-      const page = await fetchPage(new URL(j.url)).then((res) => (res.ok ? readCapped(res) : ''), () => '');
-      const text = nhsAdvert((page && fromHtml(page)?.description) || '') || j.description;
-      return { ...j, description: `${j.title} — ${j.company}\n\n${text}`.slice(0, 9000) };
+      const page = await fromPage(j.url, 360, (html) => ({
+        text: nhsAdvert(fromHtml(html)?.description || '').slice(0, 9000),
+        // Read before the legal notices are cut, because that is where sponsorship is offered or refused.
+        offered: visaStance(stripHtml(html)) === 'offers',
+      }));
+      const text = page?.text || j.description;
+      const offered = page?.offered;
+      return {
+        ...j,
+        ...(offered && { visa: 'stated' as const, visaNote: 'The advert welcomes people who need Skilled Worker sponsorship.' }), description: `${j.title} — ${j.company}\n\n${text}`.slice(0, 9000),
+      };
     })
   );
 }
@@ -474,12 +600,20 @@ async function fromEmployers(q: string, words: string, country: string) {
   const level = levelOf(q);
   const each = new Map<string, number>();
   const seen = new Set<string>();
-  const [boards, smart] = await Promise.all([employerOpenings(), smartOpenings(words, country)]);
-  const best = [...boards.filter((j) => !country || locationCovers(j.location, country)), ...smart]
+  const [boards, luxoft, dynatrace, smart] = await Promise.all([
+    employerOpenings(),
+    luxoftOpenings(words),
+    dynatraceOpenings(),
+    smartOpenings(words, country),
+  ]);
+  const promising = (j: Opening) => Boolean(j.remote || j.visaNote || VISA_BOARDS.has(j.employer) || sponsorNote(j));
+  const inReach = [...boards, ...luxoft, ...dynatrace].filter((j) => !country || locationCovers(j.location, country));
+  const best = [...inReach, ...smart]
     .filter((j) => titleRelevance(q, j.title) >= MIN_RELEVANCE)
     .sort(
       (a, b) =>
         titleFit(q, b.title) - titleFit(q, a.title) ||
+        Number(promising(b)) - Number(promising(a)) ||
         Math.abs(levelOf(a.title) - level) - Math.abs(levelOf(b.title) - level) ||
         b.postedAt - a.postedAt
     )
@@ -490,11 +624,35 @@ async function fromEmployers(q: string, words: string, country: string) {
       seen.add(key);
       each.set(j.employer, count + 1);
       return true;
-    })
-    .slice(0, MAX_FROM_EMPLOYERS);
-  return Promise.all(
-    best.map(async (j) => ({ ...j, content: await j.advert() }))
+    });
+  const likely = best.filter(promising);
+  const rest = best.filter((j) => !promising(j));
+  const read = await Promise.all(
+    [...likely.slice(0, MAX_LIKELY), ...rest.slice(0, MAX_UNLIKELY)].map(async (j) => ({ ...j, content: stripHtml(await j.advert()) }))
   );
+  return read.filter((j) => j.content).map((j) => ({ ...j, ...terms(j) }));
+}
+
+/** Where an employer can sponsor someone even though its advert is silent. */
+function sponsorNote(j: Pick<Opening, 'employer' | 'company' | 'location'>): string {
+  if (locationCovers(j.location, 'NL') && !/worldwide|anywhere|global/i.test(j.location) && DUTCH_SPONSORS.has(j.employer)) {
+    return `${j.company} is on the Dutch government’s list of recognised visa sponsors. The advert doesn’t mention visas, so ask if this job qualifies.`;
+  }
+  if (locationCovers(j.location, 'AE') && !/worldwide|anywhere|global/i.test(j.location)) {
+    return 'In the UAE the employer applies for your work permit. The advert doesn’t mention visas, so ask if they hire from abroad.';
+  }
+  return '';
+}
+
+/** Whether a job is fully remote, and what is known about a visa for it. */
+function terms(j: Pick<Opening, 'employer' | 'company' | 'location' | 'remote' | 'visaNote' | 'visaStated'> & { content: string }) {
+  const remote = fullyRemote(j.remote, j.content, j.location);
+  const stance = visaStance(j.content, j.location);
+  if (stance === 'refuses') return { remote, visa: undefined, visaNote: undefined };
+  if (stance === 'offers') return { remote, visa: 'stated' as const, visaNote: 'The advert offers help with a visa or work permit.' };
+  if (j.visaNote && j.visaStated) return { remote, visa: 'stated' as const, visaNote: j.visaNote };
+  const note = j.visaNote || sponsorNote(j);
+  return note ? { remote, visa: 'possible' as const, visaNote: note } : { remote, visa: undefined, visaNote: undefined };
 }
 
 /** Jobicy names some places its own way, and lists regions we can't safely narrow to a country. */
@@ -551,7 +709,6 @@ export async function searchJobs(req: Request, env: Env): Promise<Response> {
   const found: (Listing & { expiresAt: number })[] = [
     ...nhs,
     ...employers
-      .filter((j) => j.content)
       .map((j) => ({
         id: j.id,
         title: j.title,
@@ -563,6 +720,8 @@ export async function searchJobs(req: Request, env: Env): Promise<Response> {
         sourceUrl: j.url,
         salary: '',
         remote: j.remote,
+        visa: j.visa,
+        visaNote: j.visaNote,
         postedAt: j.postedAt,
         relevance: titleFit(q, j.title),
         expiresAt: Infinity,
@@ -608,10 +767,12 @@ export async function searchJobs(req: Request, env: Env): Promise<Response> {
   const seen = new Set<string>();
   const jobs = found
     .filter((j) => titleRelevance(q, j.title) >= MIN_RELEVANCE && j.expiresAt > now)
+    // Only work people can take from where they are, or move for.
+    .filter((j) => j.visa || fullyRemote(j.remote, j.description, j.location))
     // An employer's own board only lists open roles, so only the other boards need an age limit.
-    .filter((j) => /^(gh|sr|nhs)-/.test(j.id) || now - j.postedAt < 60 * DAY)
+    .filter((j) => /^(gh|sr|nhs|as|lx|dt)-/.test(j.id) || now - j.postedAt < 60 * DAY)
     .filter((j) => /^https:\/\//i.test(j.url))
-    .sort((a, b) => b.relevance - a.relevance || b.postedAt - a.postedAt)
+    .sort((a, b) => b.relevance - a.relevance || Number(b.visa === 'stated') - Number(a.visa === 'stated') || b.postedAt - a.postedAt)
     .filter((j) => {
       // The same role is often listed once per city or board.
       const key = `${titleWords(j.title).join(' ')}|${j.company.toLowerCase()}`;

@@ -13,6 +13,9 @@ export interface JobListing {
   sourceUrl: string;
   salary: string;
   remote: boolean;
+  /** "stated": the employer offers visa help. "possible": it can sponsor there, but the advert doesn't say. */
+  visa?: 'stated' | 'possible';
+  visaNote?: string;
   postedAt: number;
   relevance: number;
 }
@@ -29,7 +32,7 @@ export interface DiscoveredJob extends JobListing {
 export const COUNTRIES = (() => {
   const names = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' });
   const codes =
-    'AE AR AT AU BE BG BR CA CH CL CO CR CZ DE DK EE EG ES FI FR GB GH GR HK HR HU ID IE IL IN IT JP KE KR LT LU LV MA MX MY NG NL NO NZ PE PH PK PL PT RO RS RW SA SE SG SI SK TH TN TR TW TZ UA UG US UY VN ZA ZM ZW';
+    'AE AR AT AU BE BG BR CA CH CL CO CR CY CZ DE DK EE EG ES FI FR GB GH GR HK HR HU ID IE IL IN IT JP KE KR LT LU LV MA MT MX MY NG NL NO NZ PE PH PK PL PT QA RO RS RW SA SE SG SI SK TH TN TR TW TZ UA UG US UY VN ZA ZM ZW';
   return codes
     .split(' ')
     .map((code) => ({ code, name: names.of(code) ?? code }))
@@ -100,7 +103,7 @@ export function assessJob(job: JobListing, resume: ResumeData, excludedSkills: s
 
 /** Skills decide most of the order; how closely the title fits the search decides the rest. */
 const rank = (job: DiscoveredJob) =>
-  (job.matchScore ?? 15) * 0.6 + job.relevance * 40 - job.warnings.length * 8;
+  (job.matchScore ?? 15) * 0.6 + job.relevance * 40 - job.warnings.length * 8 - (job.visa === 'possible' && !job.remote ? 12 : 0);
 
 /** Job titles worth searching for, from the resume's headline and its most recent jobs. */
 export function suggestedSearches(resume: ResumeData): string[] {
