@@ -54,4 +54,4 @@ Refunds don't end access automatically: set the user's `pro_until` to `0` in D1.
 
 ## Web addresses
 
-The app runs on Cloudflare at `sharpapply.joinsslabs.com`. `sharpapply.web.app` is a Firebase Hosting site that only forwards there. To publish the forwarding, run `npx firebase-tools deploy --only hosting --project <project-id>` in `firebase/`.
+The app runs on Cloudflare at `applysharp.joinsslabs.com`. `applysharp.web.app` is a Firebase Hosting site that only forwards there. To publish the forwarding, run `npx firebase-tools deploy --only hosting --project <project-id>` in `firebase/`.

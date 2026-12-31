@@ -1,10 +1,10 @@
 {
   "hosting": {
-    "site": "sharpapply",
+    "site": "applysharp",
     "public": "public",
     "redirects": [
-      { "source": "/", "destination": "https://sharpapply.joinsslabs.com/", "type": 302 },
-      { "source": "/:path*", "destination": "https://sharpapply.joinsslabs.com/:path", "type": 302 }
+      { "source": "/", "destination": "https://applysharp.joinsslabs.com/", "type": 302 },
+      { "source": "/:path*", "destination": "https://applysharp.joinsslabs.com/:path", "type": 302 }
     ]
   }
 }
