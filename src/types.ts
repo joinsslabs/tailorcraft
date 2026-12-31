@@ -1,0 +1,147 @@
+export type KeywordCategory = 'technical' | 'tools' | 'domain' | 'soft' | 'action';
+
+export type KeywordImportance = 'required' | 'preferred' | 'bonus';
+
+export interface ResumeBullet {
+  id: string;
+  text: string;
+}
+
+export interface ResumeExperience {
+  id: string;
+  role: string;
+  company: string;
+  location: string;
+  startDate: string;
+  endDate: string;
+  bullets: ResumeBullet[];
+}
+
+export interface ResumeEducation {
+  id: string;
+  degree: string;
+  school: string;
+  year: string;
+  details?: string;
+}
+
+export interface ResumeSkillGroup {
+  id: string;
+  category: string;
+  items: string[];
+}
+
+export interface ResumeProject {
+  id: string;
+  name: string;
+  link?: string;
+  description: string;
+}
+
+export interface ResumeData {
+  name: string;
+  headline: string;
+  email: string;
+  phone: string;
+  location: string;
+  links: string[];
+  summary: string;
+  skills: ResumeSkillGroup[];
+  experience: ResumeExperience[];
+  education: ResumeEducation[];
+  projects: ResumeProject[];
+}
+
+export interface ExtractedKeyword {
+  id: string;
+  term: string;
+  category: KeywordCategory;
+  importance: KeywordImportance;
+  frequency: number;
+  presentInResume: boolean;
+  resumeCount: number;
+  matchedLocations: string[];
+  contextSnippet: string;
+}
+
+export type SuggestionType = 'add_skill' | 'rewrite_bullet' | 'enhance_summary';
+
+export type SuggestionStatus = 'pending' | 'accepted' | 'rejected';
+
+export interface TailorSuggestion {
+  id: string;
+  type: SuggestionType;
+  keyword: string;
+  category: KeywordCategory;
+  importance: KeywordImportance;
+  impactScore: number;
+  reason: string;
+  contextSnippet: string;
+  targetLabel: string;
+  targetSkillGroupId?: string;
+  targetSkillCategory?: string;
+  targetExperienceId?: string;
+  targetBulletId?: string;
+  beforeText?: string;
+  afterText: string;
+  status: SuggestionStatus;
+}
+
+export interface CategoryScore {
+  category: KeywordCategory;
+  label: string;
+  matched: number;
+  total: number;
+  percent: number;
+}
+
+export interface AnalysisResult {
+  jobTitle: string;
+  atsScore: number;
+  potentialScore: number;
+  totalKeywords: number;
+  matchedCount: number;
+  missingCount: number;
+  overusedKeywords: { term: string; count: number }[];
+  categoryScores: CategoryScore[];
+  keywords: ExtractedKeyword[];
+  suggestions: TailorSuggestion[];
+}
+
+export type TemplateId = 'modern' | 'classic' | 'executive';
+
+export type ApplicationStatus = 'draft' | 'applied' | 'interviewing' | 'offer';
+
+export interface MasterBullet {
+  id: string;
+  roleTag: string;
+  text: string;
+}
+
+export interface WeakBullet {
+  experienceId: string;
+  bulletId: string;
+  roleLabel: string;
+  originalText: string;
+  suggestedTemplate: string;
+}
+
+export interface SavedSession {
+  id: string;
+  name: string;
+  company?: string;
+  jobUrl?: string;
+  status: ApplicationStatus;
+  appliedAt?: number;
+  updatedAt: number;
+  jobDescription: string;
+  resume: ResumeData;
+  template: TemplateId;
+  accentColor: string;
+}
+
+export interface AISettings {
+  provider: 'groq' | 'openrouter' | 'ollama' | 'gemini' | 'openai';
+  apiKey: string;
+  model: string;
+}
