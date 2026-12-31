@@ -1,13 +1,19 @@
+import type { Firestore } from 'firebase-admin/firestore';
+
 export interface Env {
-  DB: D1Database;
-  ASSETS: Fetcher;
+  db: Firestore;
+  /** The built index.html. */
+  PAGE: string;
+  /** The site's main address, such as https://applysharp.web.app. Unset in development. */
+  SITE_URL: string;
   PRO_EMAILS: string;
   OWNER_EMAIL: string;
   PAYSTACK_PLAN_CODE: string;
   EMAIL_FROM: string;
   RESEND_API_KEY?: string;
   PAYSTACK_SECRET_KEY?: string;
-  DEV_LOG_CODES?: string;
+  /** Set only by the local emulator: prints emails to the terminal instead of sending them. */
+  LOG_EMAILS?: boolean;
 }
 
 export class HttpError extends Error {
@@ -20,8 +26,9 @@ export class HttpError extends Error {
   }
 }
 
+/** Firebase Hosting removes cookies from any response that isn't marked private. */
 export function json(data: unknown, status = 200, headers: Record<string, string> = {}): Response {
-  return Response.json(data, { status, headers: { 'Cache-Control': 'no-store', ...headers } });
+  return Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store', ...headers } });
 }
 
 export async function readJson(req: Request): Promise<Record<string, unknown>> {
@@ -60,19 +67,25 @@ export function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+/** The visitor's address as reported by Firebase Hosting. */
+export const clientIp = (req: Request) =>
+  req.headers.get('Fastly-Client-IP') || req.headers.get('X-Forwarded-For')?.split(',')[0].trim() || 'local';
+
 /** Fixed-window limiter. Counts the call and throws 429 once `max` is exceeded. */
 export async function rateLimit(env: Env, key: string, max: number, windowMs: number) {
-  const now = Date.now();
-  const row = await env.DB.prepare(
-    `INSERT INTO rate_limits (key, count, expires_at) VALUES (?1, 1, ?2)
-     ON CONFLICT (key) DO UPDATE SET
-       count = CASE WHEN expires_at <= ?3 THEN 1 ELSE count + 1 END,
-       expires_at = CASE WHEN expires_at <= ?3 THEN ?2 ELSE expires_at END
-     RETURNING count`
-  )
-    .bind(key, now + windowMs, now)
-    .first<{ count: number }>();
-  if ((row?.count ?? 0) > max) {
+  const ref = env.db.doc(`rateLimits/${await sha256(key)}`);
+  const allowed = await env.db.runTransaction(async (tx) => {
+    const now = Date.now();
+    const row = (await tx.get(ref)).data();
+    if (!row || row.expires_at <= now) {
+      tx.set(ref, { count: 1, expires_at: now + windowMs });
+      return true;
+    }
+    if (row.count >= max) return false;
+    tx.update(ref, { count: row.count + 1 });
+    return true;
+  });
+  if (!allowed) {
     throw new HttpError(429, 'Too many requests. Please wait a while and try again.', 'rate_limited');
   }
 }

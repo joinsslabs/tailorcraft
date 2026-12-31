@@ -1,30 +1,33 @@
+import type { Firestore } from 'firebase-admin/firestore';
 import { audit, purgeAudit } from './audit';
+import { deleteUpTo, type UserDoc } from './db';
 import { sendEmail } from './email';
-import { HttpError, json, rateLimit, readJson, safeEqual, sha256, type Env } from './http';
+import { HttpError, clientIp, json, rateLimit, readJson, safeEqual, sha256, type Env } from './http';
 
 const CODE_TTL = 10 * 60_000;
 const SESSION_TTL = 30 * 24 * 60 * 60_000;
 const HOUR = 60 * 60_000;
-const COOKIE = 'tc_session';
+/** Firebase Hosting passes only this cookie name on to the server. */
+const COOKIE = '__session';
 
-export interface User {
+export interface User extends UserDoc {
   id: string;
-  email: string;
-  pro_until: number;
-  subscription_status: string | null;
-  subscription_code: string | null;
-  is_admin: number;
+  is_admin: boolean;
 }
 
-const USER_COLUMNS = `u.id, u.email, u.pro_until, u.subscription_status, u.subscription_code,
-  EXISTS (SELECT 1 FROM admins a WHERE a.email = u.email) AS is_admin`;
+async function readUser(db: Firestore, id: string): Promise<User | null> {
+  const data = (await db.doc(`users/${id}`).get()).data() as UserDoc | undefined;
+  if (!data) return null;
+  const admin = await db.doc(`admins/${encodeURIComponent(data.email)}`).get();
+  return { ...data, id, is_admin: admin.exists };
+}
 
 export const isComped = (env: Env, email: string) =>
   env.PRO_EMAILS.split(',').some((e) => e.trim().toLowerCase() === email);
 
 export const isOwner = (env: Env, email: string) => env.OWNER_EMAIL.trim().toLowerCase() === email;
 
-/** Owners come from wrangler.jsonc; other admins are people the owner invited. */
+/** The owner comes from functions/.env; other admins are people the owner invited. */
 function roleOf(env: Env, user: User): 'owner' | 'admin' | null {
   if (isOwner(env, user.email)) return 'owner';
   return user.is_admin ? 'admin' : null;
@@ -48,7 +51,7 @@ export function publicUser(env: Env, user: User) {
 }
 
 function sessionToken(req: Request): string | null {
-  const match = (req.headers.get('Cookie') || '').match(/(?:^|;\s*)tc_session=([\w-]+)/);
+  const match = (req.headers.get('Cookie') || '').match(/(?:^|;\s*)__session=([\w-]+)/);
   return match ? match[1] : null;
 }
 
@@ -60,13 +63,9 @@ function cookie(req: Request, value: string, maxAge: number): string {
 export async function currentUser(req: Request, env: Env): Promise<User | null> {
   const token = sessionToken(req);
   if (!token) return null;
-  return env.DB.prepare(
-    `SELECT ${USER_COLUMNS}
-     FROM sessions s JOIN users u ON u.id = s.user_id
-     WHERE s.token_hash = ? AND s.expires_at > ?`
-  )
-    .bind(await sha256(token), Date.now())
-    .first<User>();
+  const session = (await env.db.doc(`sessions/${await sha256(token)}`).get()).data();
+  if (!session || session.expires_at <= Date.now()) return null;
+  return readUser(env.db, session.user_id);
 }
 
 export async function requireUser(req: Request, env: Env): Promise<User> {
@@ -123,18 +122,22 @@ async function sendCode(env: Env, email: string, code: string) {
 export async function requestCode(req: Request, env: Env): Promise<Response> {
   const body = await readJson(req);
   const email = parseEmail(body.email);
-  const ip = req.headers.get('CF-Connecting-IP') || 'local';
+  const ip = clientIp(req);
   await rateLimit(env, `code-ip:${ip}`, 15, HOUR);
   await rateLimit(env, `code-pair:${ip}:${email}`, 5, HOUR);
   await rateLimit(env, `code-email:${email}`, 20, HOUR);
+  // Someone calling the server directly could fake their address, so the total is limited too.
+  await rateLimit(env, 'code-total', 500, HOUR);
 
   const id = crypto.randomUUID();
   const code = randomCode();
-  await env.DB.prepare(
-    'INSERT INTO login_codes (id, email, code_hash, expires_at) VALUES (?, ?, ?, ?)'
-  )
-    .bind(id, email, await sha256(`${id}:${code}`), Date.now() + CODE_TTL)
-    .run();
+  await env.db.doc(`loginCodes/${id}`).create({
+    email,
+    code_hash: await sha256(`${id}:${code}`),
+    expires_at: Date.now() + CODE_TTL,
+    attempts: 0,
+    used: false,
+  });
   await sendCode(env, email, code);
   return json({ challenge: id });
 }
@@ -144,43 +147,54 @@ export async function verifyCode(req: Request, env: Env): Promise<Response> {
   const id = String(body.challenge || '');
   const code = String(body.code || '').replace(/\D/g, '');
   const now = Date.now();
-  // Counting the attempt and reading the hash are one statement, so parallel guesses can't slip by.
-  const row = await env.DB.prepare(
-    `UPDATE login_codes SET attempts = attempts + 1
-     WHERE id = ? AND used = 0 AND attempts < 5 AND expires_at > ?
-     RETURNING email, code_hash`
-  )
-    .bind(id, now)
-    .first<{ email: string; code_hash: string }>();
-  if (!row) throw new HttpError(400, 'That code has expired. Request a new one.', 'code_expired');
-  if (!safeEqual(row.code_hash, await sha256(`${id}:${code}`))) {
-    await audit(env, { kind: 'signin', actor: row.email, req, detail: 'Entered a wrong sign-in code' });
+  const expired = new HttpError(400, 'That code has expired. Request a new one.', 'code_expired');
+  if (!/^[\da-f-]{36}$/.test(id)) throw expired;
+  const guess = await sha256(`${id}:${code}`);
+  const ref = env.db.doc(`loginCodes/${id}`);
+  // Counting the attempt and checking the code are one transaction, so parallel guesses can't slip by.
+  const result = await env.db.runTransaction(async (tx) => {
+    const row = (await tx.get(ref)).data();
+    if (!row || row.used || row.attempts >= 5 || row.expires_at <= now) return null;
+    const right = safeEqual(row.code_hash, guess);
+    tx.update(ref, { attempts: row.attempts + 1, used: right });
+    return { email: row.email as string, right };
+  });
+  if (!result) throw expired;
+  const { email } = result;
+  if (!result.right) {
+    await audit(env, { kind: 'signin', actor: email, req, detail: 'Entered a wrong sign-in code' });
     throw new HttpError(400, 'That code is not right. Check the email and try again.');
   }
-  const claimed = await env.DB.prepare('UPDATE login_codes SET used = 1 WHERE id = ? AND used = 0')
-    .bind(id)
-    .run();
-  if (!claimed.meta.changes) throw new HttpError(400, 'That code was already used.', 'code_expired');
 
-  const created = await env.DB.prepare(
-    'INSERT INTO users (id, email, created_at) VALUES (?, ?, ?) ON CONFLICT (email) DO NOTHING'
-  )
-    .bind(crypto.randomUUID(), row.email, now)
-    .run();
-  const user = await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users u WHERE u.email = ?`)
-    .bind(row.email)
-    .first<User>();
+  // The ID comes from the address, so one address can never get two accounts.
+  const userId = await sha256(email);
+  const userRef = env.db.doc(`users/${userId}`);
+  const created = await env.db.runTransaction(async (tx) => {
+    if ((await tx.get(userRef)).exists) return false;
+    const fresh: UserDoc = {
+      email,
+      created_at: now,
+      pro_until: 0,
+      subscription_status: null,
+      subscription_code: null,
+      customer_code: null,
+    };
+    tx.create(userRef, fresh);
+    return true;
+  });
+  const user = await readUser(env.db, userId);
   if (!user) throw new HttpError(500, 'Could not create your account.');
 
   const token = `${crypto.randomUUID()}${crypto.randomUUID()}`;
-  await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
-    .bind(await sha256(token), user.id, now + SESSION_TTL)
-    .run();
+  await env.db.doc(`sessions/${await sha256(token)}`).create({
+    user_id: userId,
+    expires_at: now + SESSION_TTL,
+  });
   await audit(env, {
     kind: 'signin',
     actor: user.email,
     req,
-    detail: created.meta.changes ? 'Created an account and signed in' : 'Signed in',
+    detail: created ? 'Created an account and signed in' : 'Signed in',
   });
   return json({ user: publicUser(env, user) }, 200, {
     'Set-Cookie': cookie(req, token, SESSION_TTL / 1000),
@@ -190,18 +204,16 @@ export async function verifyCode(req: Request, env: Env): Promise<Response> {
 export async function signOut(req: Request, env: Env): Promise<Response> {
   const token = sessionToken(req);
   if (token) {
-    await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(token)).run();
+    await env.db.doc(`sessions/${await sha256(token)}`).delete();
   }
   return json({ ok: true }, 200, { 'Set-Cookie': cookie(req, '', 0) });
 }
 
 export async function purgeExpired(env: Env) {
   const now = Date.now();
-  const results = await env.DB.batch(
-    ['login_codes', 'sessions', 'rate_limits'].map((t) =>
-      env.DB.prepare(`DELETE FROM ${t} WHERE expires_at <= ?`).bind(now)
-    )
+  const removed = await Promise.all(
+    ['loginCodes', 'sessions', 'rateLimits'].map((c) => deleteUpTo(env.db, c, 'expires_at', now))
   );
   await purgeAudit(env);
-  return results.reduce((n, r) => n + r.meta.changes, 0);
+  return removed.reduce((a, b) => a + b, 0);
 }

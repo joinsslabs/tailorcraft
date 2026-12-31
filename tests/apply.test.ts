@@ -3,7 +3,7 @@ import { SAMPLE_PRESETS } from '../src/data/samples';
 import { analyzeResumeAgainstJD, splitJobTitle } from '../src/engine/analyzer';
 import { autoFillPayload, draftAnswer, tailoredResume } from '../src/engine/applyAssistant';
 import { assessJob, yearsRequired, yearsWorked, type JobListing } from '../src/engine/jobFinder';
-import { titleRelevance } from '../worker/jobs';
+import { titleRelevance } from '../server/jobs';
 
 const resume = SAMPLE_PRESETS[0].resume;
 const details = { authorized: 'Yes', sponsorship: 'No', notice: '4 weeks', salary: '' } as const;

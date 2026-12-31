@@ -17,7 +17,7 @@ interface Overview {
 }
 
 interface Entry {
-  id: number;
+  id: string;
   at: number;
   kind: string;
   actor: string | null;
@@ -44,7 +44,7 @@ function AuditLog({ version }: { version: number }) {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
-    (before?: number) =>
+    (before?: string) =>
       api<{ entries: Entry[]; more: boolean }>(
         `/api/admin/audit?kind=${kind}${before ? `&before=${before}` : ''}`
       ),

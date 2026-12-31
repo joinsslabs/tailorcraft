@@ -1,37 +1,36 @@
-import { readFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { deleteApp, initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
-import { getPlatformProxy } from 'wrangler';
-import { addInterval } from '../worker/billing';
-import { hmacSha512, type Env } from '../worker/http';
-import worker from '../worker/index';
-import { assertPublicUrl, fromHtml, stripHtml } from '../worker/jobs';
+import { purgeExpired } from '../server/auth';
+import { addInterval } from '../server/billing';
+import { hmacSha512, type Env } from '../server/http';
+import { handle } from '../server/index';
+import { assertPublicUrl, fromHtml, stripHtml } from '../server/jobs';
+import { isPublicAddress, publicFetch } from '../server/public-fetch';
 
 const ORIGIN = 'https://app.test';
 const PLAN = 'PLN_test';
-let env: Env;
-let dispose: () => Promise<void>;
+if (!process.env.FIRESTORE_EMULATOR_HOST) throw new Error('Run these with `npm test`, which starts the database emulator.');
+// A new project name each run starts with an empty database.
+const app = initializeApp({ projectId: `demo-test-${Date.now()}` });
+const env: Env = {
+  db: getFirestore(app),
+  PAGE: '',
+  SITE_URL: ORIGIN,
+  PRO_EMAILS: 'raphael@joinsslabs.com',
+  OWNER_EMAIL: 'raphael@joinsslabs.com',
+  PAYSTACK_PLAN_CODE: PLAN,
+  PAYSTACK_SECRET_KEY: 'sk_test',
+  RESEND_API_KEY: 're_test',
+  EMAIL_FROM: 'x@y.z',
+};
 let mail: string[] = [];
 
 beforeAll(async () => {
-  const proxy = await getPlatformProxy<Env>({ persist: false });
-  dispose = proxy.dispose;
-  env = {
-    DB: proxy.env.DB,
-    ASSETS: { fetch: async () => new Response('<html></html>') } as unknown as Fetcher,
-    PRO_EMAILS: 'raphael@joinsslabs.com',
-    OWNER_EMAIL: 'raphael@joinsslabs.com',
-    PAYSTACK_PLAN_CODE: PLAN,
-    PAYSTACK_SECRET_KEY: 'sk_test',
-    RESEND_API_KEY: 're_test',
-    EMAIL_FROM: 'x@y.z',
-  };
-  const sql = ['0001_init', '0002_admin']
-    .map((f) => readFileSync(`migrations/${f}.sql`, 'utf8'))
-    .join('\n')
-    .replace(/^--.*$/gm, '');
-  for (const stmt of sql.split(';').filter((s) => s.trim())) await env.DB.prepare(stmt).run();
-}, 30_000);
-afterAll(() => dispose());
+  env.PAGE = await readFile('index.html', 'utf8');
+});
+afterAll(() => deleteApp(app));
 
 beforeEach(() => {
   mail = [];
@@ -42,15 +41,14 @@ beforeEach(() => {
   });
 });
 
-const ctx = {} as ExecutionContext;
 const call = (path: string, init: RequestInit = {}) =>
-  worker.fetch!(new Request(ORIGIN + path, init) as never, env, ctx) as Promise<Response>;
+  handle(new Request(ORIGIN + path, init), env);
 const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
   call(path, { method: 'POST', body: JSON.stringify(body), headers });
 
 let ip = 0;
 async function requestCode(email: string) {
-  const res = await post('/api/auth/request', { email }, { 'CF-Connecting-IP': `10.0.0.${++ip}` });
+  const res = await post('/api/auth/request', { email }, { 'Fastly-Client-IP': `10.0.0.${++ip}` });
   return { challenge: ((await res.json()) as { challenge: string }).challenge, code: mail.at(-1)! };
 }
 async function signIn(email: string) {
@@ -100,6 +98,12 @@ test('codes are single use and lock after five wrong guesses', async () => {
   expect((await post('/api/auth/verify', guessed)).status).toBe(400);
 });
 
+test('the session cookie survives Firebase Hosting', async () => {
+  const res = await post('/api/auth/verify', await requestCode('cookie@test.dev'));
+  expect(res.headers.get('Cache-Control')).toContain('private');
+  expect(res.headers.get('Set-Cookie')).toMatch(/^__session=[\w-]+; Path=\/; HttpOnly; SameSite=Lax; Max-Age=\d+; Secure$/);
+});
+
 test('sign-out ends the session on the server', async () => {
   const cookie = await signIn('b@test.dev');
   await post('/api/auth/signout', {}, { Cookie: cookie });
@@ -107,7 +111,7 @@ test('sign-out ends the session on the server', async () => {
 });
 
 test('code requests are rate limited and cross-site posts refused', async () => {
-  const headers = { 'CF-Connecting-IP': '9.9.9.9' };
+  const headers = { 'Fastly-Client-IP': '9.9.9.9' };
   const codes = [];
   for (let i = 0; i < 6; i++) codes.push((await post('/api/auth/request', { email: 'c@test.dev' }, headers)).status);
   expect(codes).toEqual([200, 200, 200, 200, 200, 429]);
@@ -125,8 +129,8 @@ test('a paid charge grants Pro; forged, failed and foreign ones do not', async (
   expect((await me(cookie))?.pro).toBe(false);
 
   const paid = charge(email);
-  const until = () =>
-    env.DB.prepare('SELECT pro_until FROM users WHERE email = ?').bind(email).first<number>('pro_until');
+  const until = async () =>
+    (await env.db.collection('users').where('email', '==', email).get()).docs[0].get('pro_until');
   await hook('charge.success', paid);
   expect((await me(cookie))?.pro).toBe(true);
   const first = await until();
@@ -218,19 +222,19 @@ test('maintenance mode pauses the app for everyone but admins', async () => {
 
 test('sign-ins are logged with their location, and errors are logged', async () => {
   const owner = await signIn('raphael@joinsslabs.com');
-  const body = JSON.stringify(await requestCode('traveller@example.com'));
-  const req = new Request(`${ORIGIN}/api/auth/verify`, { method: 'POST', body });
-  Object.defineProperty(req, 'cf', { value: { city: 'Lagos', region: 'Lagos', country: 'NG' } });
-  await worker.fetch!(req as never, env, ctx);
+  await post('/api/auth/verify', await requestCode('traveller@example.com'), {
+    'X-Country-Code': 'NG',
+    'X-AppEngine-City': 'Lagos',
+  });
   const signins = await get<Log>('/api/admin/audit?kind=signin', owner);
   expect(signins.entries[0]).toMatchObject({
     actor: 'traveller@example.com',
     detail: 'Created an account and signed in',
-    location: 'Lagos, Lagos, NG',
+    location: 'Lagos, Nigeria',
   });
 
   vi.stubGlobal('fetch', async () => new Response('no', { status: 422 }));
-  await post('/api/auth/request', { email: 'z@example.com' }, { 'CF-Connecting-IP': '8.8.4.4' });
+  await post('/api/auth/request', { email: 'z@example.com' }, { 'Fastly-Client-IP': '8.8.4.4' });
   await post('/api/errors', { message: 'x is undefined', path: '/app' });
   const errors = await get<Log>('/api/admin/audit?kind=error', owner);
   expect(errors.entries[0].detail).toBe('Browser, /app: x is undefined');
@@ -263,4 +267,58 @@ test('job search drops unrelated, expired and repeated listings, and respects co
   expect(jobs.map((j) => j.title).sort()).toEqual(['Data Engineer III', 'Senior Data Engineer']);
   expect(asked.some((u) => u.includes('country=NG'))).toBe(true);
   expect((await call('/api/search-jobs?q=x', { headers: { Cookie } })).status).toBe(400);
+});
+
+test('pages carry the chosen theme and stay on the main address', async () => {
+  const html = await (await call('/app')).text();
+  expect(html).toContain('<html data-theme="plum" lang="en">');
+  expect(html).toContain('href="/icons/plum.svg"');
+  expect(html).toContain('href="/icons/plum.png"');
+  expect(html).not.toContain('content="#1d3fbb"');
+  expect((await call('/assets/gone.js')).status).toBe(404);
+  const other = await handle(new Request('https://old.test/app?x=1'), env);
+  expect([other.status, other.headers.get('Location')]).toEqual([302, `${ORIGIN}/app?x=1`]);
+});
+
+test('pasted links cannot reach private networks', async () => {
+  for (const ip of ['127.0.0.1', '10.1.2.3', '169.254.169.254', '172.20.0.1', '192.168.1.1', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1', '64:ff9b::a00:1']) {
+    expect(isPublicAddress(ip), ip).toBe(false);
+  }
+  expect(isPublicAddress('8.8.8.8') && isPublicAddress('2606:4700::1111')).toBe(true);
+  // A name that resolves to a private address is refused when connecting.
+  await expect(
+    publicFetch(new URL('http://localhost:8099/'), { signal: AbortSignal.timeout(3000), headers: {} })
+  ).rejects.toMatchObject({ cause: { message: 'Not a public address' } });
+});
+
+test('parallel guesses cannot beat the attempt limit, and one address gets one account', async () => {
+  const guessed = await requestCode('race@test.dev');
+  const wrong = guessed.code === '00000000' ? '00000001' : '00000000';
+  await Promise.all(Array.from({ length: 8 }, () => post('/api/auth/verify', { ...guessed, code: wrong })));
+  expect((await post('/api/auth/verify', guessed)).status).toBe(400);
+
+  const codes = [await requestCode('twin@test.dev'), await requestCode('twin@test.dev')];
+  await Promise.all(codes.map((c) => post('/api/auth/verify', c)));
+  expect((await env.db.collection('users').where('email', '==', 'twin@test.dev').get()).size).toBe(1);
+}, 30_000);
+
+test('the audit log pages without gaps, and clean-up removes only expired records', async () => {
+  const batch = env.db.batch();
+  // Equal times are the hard case for paging.
+  for (let i = 0; i < 60; i++) {
+    batch.create(env.db.collection('auditLog').doc(), { at: 5e12, kind: 'billing', actor: null, detail: `n${i}`, location: null });
+  }
+  batch.set(env.db.doc('rateLimits/old'), { count: 1, expires_at: 1 });
+  batch.set(env.db.doc('rateLimits/new'), { count: 1, expires_at: 9e15 });
+  await batch.commit();
+  const owner = await signIn('raphael@joinsslabs.com');
+  type Page = { entries: { id: string; detail: string }[]; more: boolean };
+  const one = await get<Page>('/api/admin/audit?kind=billing', owner);
+  const two = await get<Page>(`/api/admin/audit?kind=billing&before=${one.entries.at(-1)!.id}`, owner);
+  const seen = [...one.entries, ...two.entries].map((e) => e.detail).filter((d) => /^n\d+$/.test(d));
+  expect([one.entries.length, one.more, new Set(seen).size, seen.length]).toEqual([50, true, 60, 60]);
+
+  expect(await purgeExpired(env)).toBe(1);
+  expect((await env.db.doc('rateLimits/new').get()).exists).toBe(true);
+  expect(await get('/api/admin/overview', owner)).toMatchObject({ owner: true, counts: { signIns: expect.any(Number) } });
 });

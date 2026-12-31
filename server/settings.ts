@@ -7,17 +7,15 @@ export interface Settings {
   maintenance: string | null;
 }
 
+export const settingsDoc = (env: Env) => env.db.doc('settings/site');
+
 /** A settings problem should never take the site down, so failures fall back to the defaults. */
 export async function readSettings(env: Env): Promise<Settings> {
-  let rows: Record<string, string> = {};
+  let saved: { theme?: string; maintenance?: string | null } = {};
   try {
-    const { results } = await env.DB.prepare('SELECT key, value FROM settings').all<{
-      key: string;
-      value: string;
-    }>();
-    rows = Object.fromEntries(results.map((r) => [r.key, r.value]));
+    saved = (await settingsDoc(env).get()).data() ?? {};
   } catch (err) {
     console.error('Could not read settings', err);
   }
-  return { theme: themeOrDefault(rows.theme), maintenance: rows.maintenance ?? null };
+  return { theme: themeOrDefault(saved.theme), maintenance: saved.maintenance ?? null };
 }

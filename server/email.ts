@@ -2,7 +2,7 @@ import { HttpError, type Env } from './http';
 
 export async function sendEmail(env: Env, to: string, subject: string, text: string) {
   if (!env.RESEND_API_KEY) {
-    if (env.DEV_LOG_CODES === '1') {
+    if (env.LOG_EMAILS) {
       console.log(`[dev] email to ${to}: ${subject}`);
       return;
     }

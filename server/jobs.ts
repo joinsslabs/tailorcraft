@@ -1,5 +1,6 @@
 import { requirePro, requireUser } from './auth';
 import { HttpError, json, rateLimit, type Env } from './http';
+import { publicFetch } from './public-fetch';
 
 const HOUR = 60 * 60_000;
 const MAX_BYTES = 2_000_000;
@@ -85,8 +86,7 @@ async function fetchPage(start: URL): Promise<Response> {
   let url = start;
   const signal = AbortSignal.timeout(12_000);
   for (let hop = 0; hop < 5; hop++) {
-    const res = await fetch(url, {
-      redirect: 'manual',
+    const res = await publicFetch(url, {
       signal,
       headers: {
         'User-Agent': 'Mozilla/5.0 (compatible; ApplySharp job importer)',
@@ -101,13 +101,23 @@ async function fetchPage(start: URL): Promise<Response> {
   throw new HttpError(502, 'That link redirects too many times. Paste the description instead.');
 }
 
+/** Recent job board answers, so popular searches don't ask the boards again and again. */
+const recent = new Map<string, { data: unknown; expires: number }>();
+const MAX_RECENT = 60;
+
 async function getJson<T>(url: string, cacheSeconds = 0): Promise<T | null> {
+  const hit = recent.get(url);
+  if (hit && hit.expires > Date.now()) return hit.data as T;
   try {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(10_000),
-      ...(cacheSeconds && { cf: { cacheEverything: true, cacheTtl: cacheSeconds } }),
-    });
-    return res.ok ? ((await res.json()) as T) : null;
+    const res = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) return null;
+    const data = (await res.json()) as T;
+    if (cacheSeconds) {
+      recent.delete(url);
+      recent.set(url, { data, expires: Date.now() + cacheSeconds * 1000 });
+      if (recent.size > MAX_RECENT) recent.delete(recent.keys().next().value!);
+    }
+    return data;
   } catch {
     return null;
   }

@@ -1,6 +1,0 @@
-# Copy to .dev.vars for local development.
-# Prints sign-in codes to the terminal instead of emailing them. Never set this in production.
-DEV_LOG_CODES=1
-# RESEND_API_KEY=
-# PAYSTACK_SECRET_KEY=
-# PAYSTACK_PLAN_CODE=

@@ -9,7 +9,7 @@ import {
   setTheme,
 } from './admin';
 import { auditError } from './audit';
-import { currentUser, publicUser, purgeExpired, requestCode, signOut, verifyCode } from './auth';
+import { currentUser, publicUser, requestCode, signOut, verifyCode } from './auth';
 import { checkout, confirm, manage, planInfo, webhook } from './billing';
 import { HttpError, json, type Env } from './http';
 import { autofillScript, fetchJob, searchJobs } from './jobs';
@@ -63,34 +63,29 @@ async function refuseIfPaused(req: Request, env: Env) {
   if (!user || !publicUser(env, user).role) throw new HttpError(503, maintenance, 'maintenance');
 }
 
-export default {
-  async fetch(req, env) {
-    const url = new URL(req.url);
-    if (!url.pathname.startsWith('/api/')) return themedPage(req, env);
-    const route = `${req.method} ${url.pathname}`;
-    const handler = routes[route];
-    try {
-      if (!handler) throw new HttpError(404, 'Not found.');
-      // Browsers always send Origin on cross-site POSTs. The webhook authenticates by signature.
-      const origin = req.headers.get('Origin');
-      if (req.method === 'POST' && origin && origin !== url.origin) {
-        throw new HttpError(403, 'Cross-site request refused.');
-      }
-      if (PAUSED.has(route)) await refuseIfPaused(req, env);
-      return await handler(req, env);
-    } catch (err) {
-      if (err instanceof HttpError) {
-        if (err.status >= 500 && err.code !== 'maintenance') {
-          await auditError(env, `${route}: ${err.message}`, req);
-        }
-        return json({ error: err.message, code: err.code }, err.status);
-      }
-      console.error(err);
-      await auditError(env, `${route}: ${err instanceof Error ? err.message : String(err)}`, req);
-      return json({ error: 'Something went wrong. Please try again.', code: 'error' }, 500);
+export async function handle(req: Request, env: Env): Promise<Response> {
+  const url = new URL(req.url);
+  if (!url.pathname.startsWith('/api/')) return themedPage(req, env);
+  const route = `${req.method} ${url.pathname}`;
+  const handler = routes[route];
+  try {
+    if (!handler) throw new HttpError(404, 'Not found.');
+    // Browsers always send Origin on cross-site POSTs. The webhook authenticates by signature.
+    const origin = req.headers.get('Origin');
+    if (req.method === 'POST' && origin && origin !== url.origin) {
+      throw new HttpError(403, 'Cross-site request refused.');
     }
-  },
-  async scheduled(_event, env) {
-    await purgeExpired(env);
-  },
-} satisfies ExportedHandler<Env>;
+    if (PAUSED.has(route)) await refuseIfPaused(req, env);
+    return await handler(req, env);
+  } catch (err) {
+    if (err instanceof HttpError) {
+      if (err.status >= 500 && err.code !== 'maintenance') {
+        await auditError(env, `${route}: ${err.message}`, req);
+      }
+      return json({ error: err.message, code: err.code }, err.status);
+    }
+    console.error(err);
+    await auditError(env, `${route}: ${err instanceof Error ? err.message : String(err)}`, req);
+    return json({ error: 'Something went wrong. Please try again.', code: 'error' }, 500);
+  }
+}

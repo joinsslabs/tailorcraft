@@ -23,5 +23,7 @@ dist-ssr
 *.sln
 *.sw?
 
-.dev.vars
-.wrangler
+functions/*.js
+functions/page.html
+functions/.secret.local
+.firebase
