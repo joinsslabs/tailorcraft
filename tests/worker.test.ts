@@ -17,13 +17,18 @@ beforeAll(async () => {
   dispose = proxy.dispose;
   env = {
     DB: proxy.env.DB,
+    ASSETS: { fetch: async () => new Response('<html></html>') } as unknown as Fetcher,
     PRO_EMAILS: 'raphael@joinsslabs.com',
+    OWNER_EMAIL: 'raphael@joinsslabs.com',
     PAYSTACK_PLAN_CODE: PLAN,
     PAYSTACK_SECRET_KEY: 'sk_test',
     RESEND_API_KEY: 're_test',
     EMAIL_FROM: 'x@y.z',
   };
-  const sql = readFileSync('migrations/0001_init.sql', 'utf8').replace(/^--.*$/gm, '');
+  const sql = ['0001_init', '0002_admin']
+    .map((f) => readFileSync(`migrations/${f}.sql`, 'utf8'))
+    .join('\n')
+    .replace(/^--.*$/gm, '');
   for (const stmt of sql.split(';').filter((s) => s.trim())) await env.DB.prepare(stmt).run();
 }, 30_000);
 afterAll(() => dispose());
@@ -32,7 +37,7 @@ beforeEach(() => {
   mail = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     if (!String(url).startsWith('https://api.resend.com')) throw new Error(`unexpected fetch ${url}`);
-    mail.push(JSON.parse(String(init.body)).text.match(/\d{8}/)[0]);
+    mail.push(JSON.parse(String(init.body)).text.match(/\d{8}/)?.[0]);
     return new Response('{}');
   });
 });
@@ -53,7 +58,7 @@ async function signIn(email: string) {
   return res.headers.get('Set-Cookie')!.split(';')[0];
 }
 const me = async (Cookie: string) =>
-  ((await (await call('/api/me', { headers: { Cookie } })).json()) as { user: { pro: boolean } | null }).user;
+  ((await (await call('/api/me', { headers: { Cookie } })).json()) as { user: { pro: boolean; role: string | null } | null }).user;
 
 async function hook(event: string, data: unknown, secret = 'sk_test') {
   const raw = JSON.stringify({ event, data });
@@ -151,4 +156,83 @@ test('escaped HTML and JSON-LD postings become clean text', () => {
   expect(stripHtml('&lt;p&gt;R&amp;amp;D&lt;/p&gt;&lt;li&gt;SQL&lt;/li&gt;')).toBe('R&D\n\n- SQL');
   const html = `<script type="application/ld+json">{"@graph":[{"@type":"JobPosting","title":"Analyst","hiringOrganization":{"name":"Acme"},"description":"<p>Know SQL</p>"}]}</script>`;
   expect(fromHtml(html)).toMatchObject({ title: 'Analyst — Acme', description: 'Analyst — Acme\n\nKnow SQL' });
+});
+
+test('only the admin can change the site theme, and everyone gets it', async () => {
+  const theme = async () => ((await (await call('/api/me')).json()) as { theme: string }).theme;
+  expect(await theme()).toBe('royal');
+  const visitor = await signIn('visitor@example.com');
+  expect((await post('/api/admin/theme', { theme: 'plum' })).status).toBe(401);
+  expect((await post('/api/admin/theme', { theme: 'plum' }, { Cookie: visitor })).status).toBe(403);
+  // Paying for Pro does not make someone an admin.
+  await hook('charge.success', charge('visitor@example.com', { reference: 'theme-ref' }));
+  expect((await post('/api/admin/theme', { theme: 'plum' }, { Cookie: visitor })).status).toBe(403);
+  expect(await theme()).toBe('royal');
+  const admin = await signIn('raphael@joinsslabs.com');
+  expect((await post('/api/admin/theme', { theme: '"><script>' }, { Cookie: admin })).status).toBe(400);
+  expect((await post('/api/admin/theme', { theme: 'plum' }, { Cookie: admin })).status).toBe(200);
+  expect(await theme()).toBe('plum');
+});
+
+const get = async <T>(path: string, Cookie = '') =>
+  (await (await call(path, { headers: { Cookie } })).json()) as T;
+type Log = { entries: { kind: string; actor: string | null; detail: string; location: string | null }[] };
+
+test('only the owner invites admins, and removal takes effect at once', async () => {
+  const owner = await signIn('raphael@joinsslabs.com');
+  const helper = await signIn('helper@example.com');
+  const status = async (Cookie: string) => (await call('/api/admin/audit', { headers: { Cookie } })).status;
+  expect(await status('')).toBe(401);
+  expect(await status(helper)).toBe(403);
+  expect((await post('/api/admin/invite', { email: 'helper@example.com' }, { Cookie: helper })).status).toBe(403);
+
+  const invite = await post('/api/admin/invite', { email: ' Helper@Example.com ' }, { Cookie: owner });
+  expect(await invite.json()).toEqual({ email: 'helper@example.com', emailed: true });
+  expect(await status(helper)).toBe(200);
+  // Managing the site doesn't include Pro, inviting others or removing them.
+  expect(await me(helper)).toMatchObject({ role: 'admin', pro: false });
+  expect((await post('/api/admin/invite', { email: 'x@example.com' }, { Cookie: helper })).status).toBe(403);
+  expect((await post('/api/admin/remove', { email: 'helper@example.com' }, { Cookie: helper })).status).toBe(403);
+
+  await post('/api/admin/remove', { email: 'helper@example.com' }, { Cookie: owner });
+  expect(await status(helper)).toBe(403);
+  const { entries } = await get<Log>('/api/admin/audit?kind=admin', owner);
+  expect(entries.slice(0, 2).map((e) => e.detail)).toEqual([
+    'Removed helper@example.com as an admin',
+    'Invited helper@example.com as an admin',
+  ]);
+});
+
+test('maintenance mode pauses the app for everyone but admins', async () => {
+  const owner = await signIn('raphael@joinsslabs.com');
+  await post('/api/admin/maintenance', { on: true, message: 'Back at noon' }, { Cookie: owner });
+  const paused = await call('/api/fetch-job?url=nope');
+  expect(paused.status).toBe(503);
+  expect(await paused.json()).toEqual({ error: 'Back at noon', code: 'maintenance' });
+  expect((await call('/api/autofill-script', { headers: { Cookie: owner } })).status).toBe(200);
+  expect(await get('/api/me')).toMatchObject({ maintenance: 'Back at noon' });
+  await post('/api/admin/maintenance', { on: false }, { Cookie: owner });
+  // Open again, so the usual sign-in check answers.
+  expect((await call('/api/fetch-job?url=nope')).status).toBe(401);
+});
+
+test('sign-ins are logged with their location, and errors are logged', async () => {
+  const owner = await signIn('raphael@joinsslabs.com');
+  const body = JSON.stringify(await requestCode('traveller@example.com'));
+  const req = new Request(`${ORIGIN}/api/auth/verify`, { method: 'POST', body });
+  Object.defineProperty(req, 'cf', { value: { city: 'Lagos', region: 'Lagos', country: 'NG' } });
+  await worker.fetch!(req as never, env, ctx);
+  const signins = await get<Log>('/api/admin/audit?kind=signin', owner);
+  expect(signins.entries[0]).toMatchObject({
+    actor: 'traveller@example.com',
+    detail: 'Created an account and signed in',
+    location: 'Lagos, Lagos, NG',
+  });
+
+  vi.stubGlobal('fetch', async () => new Response('no', { status: 422 }));
+  await post('/api/auth/request', { email: 'z@example.com' }, { 'CF-Connecting-IP': '8.8.4.4' });
+  await post('/api/errors', { message: 'x is undefined', path: '/app' });
+  const errors = await get<Log>('/api/admin/audit?kind=error', owner);
+  expect(errors.entries[0].detail).toBe('Browser, /app: x is undefined');
+  expect(errors.entries[1].detail).toContain('email service error 422');
 });

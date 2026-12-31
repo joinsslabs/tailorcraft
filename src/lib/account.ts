@@ -1,9 +1,12 @@
 import { api } from './api';
+import { applyTheme } from './theme';
 
 export interface User {
   id: string;
   email: string;
   pro: boolean;
+  /** Set for people who can open /admin. */
+  role: 'owner' | 'admin' | null;
   subscription: { status: string | null; paidUntil: number } | null;
 }
 
@@ -13,7 +16,11 @@ export interface Plan {
   interval: string;
 }
 
-export const fetchMe = () => api<{ user: User | null }>('/api/me').then((r) => r.user);
+export const fetchMe = () => 
+  api<{ user: User | null; theme: string; maintenance: string | null }>('/api/me').then((r) => {
+    applyTheme(r.theme);
+    return r;
+  });
 
 let planRequest: Promise<Plan | null> | undefined;
 export const fetchPlan = () =>

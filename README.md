@@ -28,6 +28,14 @@ Find & Apply (job search, application packets, form auto-fill) is the Pro featur
 
 To make another API feature Pro, call `requirePro` in its handler.
 
+## Admin
+
+`/admin` holds the audit log (sign-ins with approximate location, admin changes, billing and errors), maintenance mode and the site theme. `OWNER_EMAIL` in `wrangler.jsonc` owns it and can invite or remove other admins there. Admins don't get Pro.
+
+Locations come from Cloudflare and are only as precise as an IP lookup; the IP address isn't stored. Log entries are deleted after a year.
+
+Themes are listed in `src/lib/themes.ts`, with colours in `src/index.css` and icons in `public/icons`.
+
 ## Deploy
 
 1. **Email:** verify your sending domain in [Resend](https://resend.com) and set `EMAIL_FROM` in `wrangler.jsonc`.

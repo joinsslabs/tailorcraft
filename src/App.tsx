@@ -114,10 +114,10 @@ function applySuggestion(resume: ResumeData, sug: TailorSuggestion, text: string
 }
 
 const ACCENT_COLORS = [
-  { name: 'Bottle', value: '#17614f' },
+  { name: 'Royal', value: '#1d3fbb' },
   { name: 'Indigo', value: '#4f46e5' },
   { name: 'Slate', value: '#1e293b' },
-  { name: 'Royal', value: '#2563eb' },
+  { name: 'Bottle', value: '#17614f' },
   { name: 'Burgundy', value: '#9f1239' },
 ];
 

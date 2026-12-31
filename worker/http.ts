@@ -1,6 +1,8 @@
 export interface Env {
   DB: D1Database;
+  ASSETS: Fetcher;
   PRO_EMAILS: string;
+  OWNER_EMAIL: string;
   PAYSTACK_PLAN_CODE: string;
   EMAIL_FROM: string;
   RESEND_API_KEY?: string;

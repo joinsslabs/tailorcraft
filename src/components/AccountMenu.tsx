@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { openBillingPortal, type User } from '../lib/account';
+import { navigate } from '../lib/router';
 
 interface AccountMenuProps {
   user: User;
@@ -78,6 +79,15 @@ export function AccountMenu({ user, onUpgrade, onSignOut, onNotify }: AccountMen
           {sub && (
             <button type="button" className="export-menu-item" onClick={run(openBillingPortal)}>
               <strong>Manage or cancel subscription</strong>
+            </button>
+          )}
+          {user.role && (
+            <button
+              type="button"
+              className="export-menu-item"
+              onClick={() => navigate('/admin')}
+            >
+              <strong>Admin</strong>
             </button>
           )}
           <button type="button" className="export-menu-item" onClick={run(onSignOut)}>

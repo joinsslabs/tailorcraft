@@ -1,3 +1,4 @@
+import { audit, auditError } from './audit';
 import { isPro, requireUser } from './auth';
 import { HttpError, hmacSha512, json, rateLimit, readJson, safeEqual, type Env } from './http';
 
@@ -83,17 +84,26 @@ async function creditCharge(env: Env, charge: Charge): Promise<boolean> {
   const customer = charge.customer?.customer_code ?? '';
   const email = (charge.customer?.email ?? '').toLowerCase();
 
-  const res = await env.DB.prepare(
+  const user = await env.DB.prepare(
     `UPDATE users SET pro_until = MAX(pro_until, ?1), customer_code = COALESCE(NULLIF(?2, ''), customer_code)
      WHERE id = COALESCE(
        (SELECT id FROM users WHERE id = ?3),
        (SELECT id FROM users WHERE customer_code = ?2 AND ?2 <> ''),
-       (SELECT id FROM users WHERE email = ?4))`
+       (SELECT id FROM users WHERE email = ?4))
+     RETURNING email, pro_until`
   )
     .bind(paidUntil, customer, userId ?? '', email)
-    .run();
-  if (!res.meta.changes) console.error('Charge matched no user', charge.reference);
-  return res.meta.changes > 0;
+    .first<{ email: string; pro_until: number }>();
+  if (!user) {
+    await auditError(env, `Payment ${charge.reference} matched no account. Check it in Paystack.`);
+    return false;
+  }
+  await audit(env, {
+    kind: 'billing',
+    actor: user.email,
+    detail: `Payment ${charge.reference} received. Pro until ${new Date(user.pro_until).toISOString().slice(0, 10)}`,
+  });
+  return true;
 }
 
 export async function planInfo(env: Env): Promise<Response> {
@@ -173,14 +183,26 @@ export async function webhook(req: Request, env: Env): Promise<Response> {
       )
         .bind(sub.subscription_code, customer, (sub.customer?.email ?? '').toLowerCase())
         .run();
-      if (!res.meta.changes) console.error('Subscription matched no user', sub.subscription_code);
+      const actor = sub.customer?.email?.toLowerCase();
+      if (res.meta.changes) await audit(env, { kind: 'billing', actor, detail: 'Subscription started' });
+      else await auditError(env, `Subscription ${sub.subscription_code} matched no account. Check it in Paystack.`);
     }
   } else if (event === 'subscription.not_renew' || event === 'subscription.disable') {
     // Access already paid for runs to pro_until; only the renewal stops.
     const sub = data as Subscription;
-    await env.DB.prepare('UPDATE users SET subscription_status = ? WHERE subscription_code = ?')
-      .bind(event === 'subscription.disable' ? 'ended' : 'cancelling', sub.subscription_code ?? '')
-      .run();
+    const ended = event === 'subscription.disable';
+    const user = await env.DB.prepare(
+      'UPDATE users SET subscription_status = ? WHERE subscription_code = ? RETURNING email'
+    )
+      .bind(ended ? 'ended' : 'cancelling', sub.subscription_code ?? '')
+      .first<{ email: string }>();
+    if (user) {
+      await audit(env, {
+        kind: 'billing',
+        actor: user.email,
+        detail: ended ? 'Subscription ended' : 'Subscription set to not renew',
+      });
+    }
   }
   return json({ ok: true });
 }

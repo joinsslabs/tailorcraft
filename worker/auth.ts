@@ -1,3 +1,5 @@
+import { audit, purgeAudit } from './audit';
+import { sendEmail } from './email';
 import { HttpError, json, rateLimit, readJson, safeEqual, sha256, type Env } from './http';
 
 const CODE_TTL = 10 * 60_000;
@@ -11,10 +13,21 @@ export interface User {
   pro_until: number;
   subscription_status: string | null;
   subscription_code: string | null;
+  is_admin: number;
 }
 
-export function isComped(env: Env, email: string): boolean {
-  return env.PRO_EMAILS.split(',').some((e) => e.trim().toLowerCase() === email);
+const USER_COLUMNS = `u.id, u.email, u.pro_until, u.subscription_status, u.subscription_code,
+  EXISTS (SELECT 1 FROM admins a WHERE a.email = u.email) AS is_admin`;
+
+export const isComped = (env: Env, email: string) =>
+  env.PRO_EMAILS.split(',').some((e) => e.trim().toLowerCase() === email);
+
+export const isOwner = (env: Env, email: string) => env.OWNER_EMAIL.trim().toLowerCase() === email;
+
+/** Owners come from wrangler.jsonc; other admins are people the owner invited. */
+function roleOf(env: Env, user: User): 'owner' | 'admin' | null {
+  if (isOwner(env, user.email)) return 'owner';
+  return user.is_admin ? 'admin' : null;
 }
 
 /** The only place Pro access is decided. */
@@ -27,6 +40,7 @@ export function publicUser(env: Env, user: User) {
     id: user.id,
     email: user.email,
     pro: isPro(env, user),
+    role: roleOf(env, user),
     subscription: user.subscription_code
       ? { status: user.subscription_status, paidUntil: user.pro_until }
       : null,
@@ -47,7 +61,7 @@ export async function currentUser(req: Request, env: Env): Promise<User | null> 
   const token = sessionToken(req);
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT u.id, u.email, u.pro_until, u.subscription_status, u.subscription_code
+    `SELECT ${USER_COLUMNS}
      FROM sessions s JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ? AND s.expires_at > ?`
   )
@@ -69,6 +83,26 @@ export async function requirePro(req: Request, env: Env): Promise<User> {
   return user;
 }
 
+export async function requireAdmin(req: Request, env: Env): Promise<User> {
+  const user = await requireUser(req, env);
+  if (!roleOf(env, user)) throw new HttpError(403, 'Only an admin can do this.', 'admin_only');
+  return user;
+}
+
+export async function requireOwner(req: Request, env: Env): Promise<User> {
+  const user = await requireUser(req, env);
+  if (roleOf(env, user) !== 'owner') throw new HttpError(403, 'Only the owner can do this.', 'owner_only');
+  return user;
+}
+
+export function parseEmail(value: unknown): string {
+  const email = String(value || '').trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(email)) {
+    throw new HttpError(400, 'Enter a valid email address.');
+  }
+  return email;
+}
+
 function randomCode(): string {
   // Eight digits; rejection sampling keeps every code equally likely.
   const buf = new Uint32Array(1);
@@ -78,35 +112,17 @@ function randomCode(): string {
 }
 
 async function sendCode(env: Env, email: string, code: string) {
-  if (!env.RESEND_API_KEY) {
-    if (env.DEV_LOG_CODES === '1') {
-      console.log(`[dev] sign-in code for ${email}: ${code}`);
-      return;
-    }
-    throw new HttpError(503, 'Email sign-in is not set up yet. Please try again later.');
-  }
-  const res = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: env.EMAIL_FROM,
-      to: [email],
-      subject: `${code} is your ApplySharp sign-in code`,
-      text: `Your ApplySharp sign-in code is ${code}\n\nIt expires in 10 minutes. If you didn't ask for it, you can ignore this email. Never share this code with anyone.`,
-    }),
-  });
-  if (!res.ok) {
-    console.error('Resend error', res.status, await res.text());
-    throw new HttpError(502, 'We could not send the email. Please try again.');
-  }
+  await sendEmail(
+    env,
+    email,
+    `${code} is your ApplySharp sign-in code`,
+    `Your ApplySharp sign-in code is ${code}\n\nIt expires in 10 minutes. If you didn't ask for it, you can ignore this email. Never share this code with anyone.`
+  );
 }
 
 export async function requestCode(req: Request, env: Env): Promise<Response> {
   const body = await readJson(req);
-  const email = String(body.email || '').trim().toLowerCase();
-  if (email.length > 254 || !/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/.test(email)) {
-    throw new HttpError(400, 'Enter a valid email address.');
-  }
+  const email = parseEmail(body.email);
   const ip = req.headers.get('CF-Connecting-IP') || 'local';
   await rateLimit(env, `code-ip:${ip}`, 15, HOUR);
   await rateLimit(env, `code-pair:${ip}:${email}`, 5, HOUR);
@@ -138,6 +154,7 @@ export async function verifyCode(req: Request, env: Env): Promise<Response> {
     .first<{ email: string; code_hash: string }>();
   if (!row) throw new HttpError(400, 'That code has expired. Request a new one.', 'code_expired');
   if (!safeEqual(row.code_hash, await sha256(`${id}:${code}`))) {
+    await audit(env, { kind: 'signin', actor: row.email, req, detail: 'Entered a wrong sign-in code' });
     throw new HttpError(400, 'That code is not right. Check the email and try again.');
   }
   const claimed = await env.DB.prepare('UPDATE login_codes SET used = 1 WHERE id = ? AND used = 0')
@@ -145,14 +162,12 @@ export async function verifyCode(req: Request, env: Env): Promise<Response> {
     .run();
   if (!claimed.meta.changes) throw new HttpError(400, 'That code was already used.', 'code_expired');
 
-  await env.DB.prepare(
+  const created = await env.DB.prepare(
     'INSERT INTO users (id, email, created_at) VALUES (?, ?, ?) ON CONFLICT (email) DO NOTHING'
   )
     .bind(crypto.randomUUID(), row.email, now)
     .run();
-  const user = await env.DB.prepare(
-    'SELECT id, email, pro_until, subscription_status, subscription_code FROM users WHERE email = ?'
-  )
+  const user = await env.DB.prepare(`SELECT ${USER_COLUMNS} FROM users u WHERE u.email = ?`)
     .bind(row.email)
     .first<User>();
   if (!user) throw new HttpError(500, 'Could not create your account.');
@@ -161,6 +176,12 @@ export async function verifyCode(req: Request, env: Env): Promise<Response> {
   await env.DB.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)')
     .bind(await sha256(token), user.id, now + SESSION_TTL)
     .run();
+  await audit(env, {
+    kind: 'signin',
+    actor: user.email,
+    req,
+    detail: created.meta.changes ? 'Created an account and signed in' : 'Signed in',
+  });
   return json({ user: publicUser(env, user) }, 200, {
     'Set-Cookie': cookie(req, token, SESSION_TTL / 1000),
   });
@@ -176,9 +197,11 @@ export async function signOut(req: Request, env: Env): Promise<Response> {
 
 export async function purgeExpired(env: Env) {
   const now = Date.now();
-  await env.DB.batch(
+  const results = await env.DB.batch(
     ['login_codes', 'sessions', 'rate_limits'].map((t) =>
       env.DB.prepare(`DELETE FROM ${t} WHERE expires_at <= ?`).bind(now)
     )
   );
+  await purgeAudit(env);
+  return results.reduce((n, r) => n + r.meta.changes, 0);
 }

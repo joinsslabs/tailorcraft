@@ -6,6 +6,12 @@ export class ApiError extends Error {
   }
 }
 
+/** Sends a crash to the admin error log. Never includes resume content, and never throws. */
+export function reportError(err: unknown) {
+  const message = err instanceof Error ? `${err.name}: ${err.message}` : String(err);
+  api('/api/errors', { message, path: window.location.pathname }).catch(() => {});
+}
+
 export async function api<T>(path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
