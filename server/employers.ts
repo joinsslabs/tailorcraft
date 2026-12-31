@@ -3,7 +3,16 @@
  * and every listing is live on the employer's own site. Values are Greenhouse board names.
  */
 export const EMPLOYERS =
-  'stripe airbnb cloudflare datadog gitlab databricks elastic twilio okta dropbox figma discord reddit pinterest lyft instacart coinbase brex asana airtable twitch roblox epicgames canonical affirm anthropic vercel grafanalabs newrelic pagerduty fastly zscaler toast squarespace duolingo intercom monzo n26 hellofresh deliveroo adyen wise sumup samsara celonis contentful typeform gocardless trustpilot checkr gusto block zoominfo sofi chime moniepoint scaleai waymo oscar flexport peloton voxmedia nextdoor calendly klaviyo verkada rubrik purestorage cultureamp dept tripadvisor faire carta betterment bitgo ripple blockchain wikimedia mozilla khanacademy givedirectly'.split(
+  'stripe airbnb cloudflare datadog gitlab databricks elastic twilio okta dropbox figma discord reddit pinterest lyft instacart coinbase brex asana airtable twitch roblox epicgames canonical affirm anthropic vercel grafanalabs newrelic pagerduty fastly zscaler toast squarespace duolingo intercom monzo n26 hellofresh deliveroo adyen wise sumup samsara celonis contentful typeform gocardless trustpilot checkr gusto block zoominfo sofi chime moniepoint scaleai waymo oscar flexport peloton voxmedia nextdoor calendly klaviyo verkada rubrik purestorage cultureamp dept tripadvisor faire carta betterment bitgo ripple blockchain wikimedia mozilla khanacademy givedirectly onemedical natera talkspace charliehealth strivehealth wellthy tia parsleyhealth firsthand waymark upwardhealth zocdoc mavenclinic workithealth bondvet modernanimal achievementfirst sweetgreen everlane reformation glossier misfitsmarket thrivemarket doordashusa sohohouseco oneacrefund aclu propublica axios formlabs relativity rocketlab lucidmotors'.split(
+    ' '
+  );
+
+/**
+ * Employers on SmartRecruiters, whose public posting API searches by words and country. They cover hotels,
+ * shops, restaurants, building, laboratories, security, transport and public service.
+ */
+export const SMART_EMPLOYERS =
+  'AccorHotel HMGroup Primark GreeneKing Dominos Sodexo Equinox FrasersGroup Epworth Eurofins AbbVie SGS AECOM2 Ramboll3 EgisGroup TurnerTownsend Colliers BoschGroup Continental Wabtec Veolia OceanaGold Averydennison WesternDigital Securitas CityOfNewYork CityofPhiladelphia Deloitte6 Experian NBCUniversal3 Ubisoft2 DeliveryHero Navitas Alten Devoteam Endava'.split(
     ' '
   );
 

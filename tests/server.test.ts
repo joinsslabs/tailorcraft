@@ -266,6 +266,11 @@ test('job search drops unrelated, expired and repeated listings, and respects co
   vi.stubGlobal('fetch', async (url: string) => {
     asked.push(String(url));
     if (/boards\/fastly\/jobs\/\d/.test(String(url))) return Response.json({ content: '&lt;p&gt;SQL&lt;/p&gt;' });
+    if (String(url).includes('smartrecruiters')) {
+      if (/postings\/s1/.test(String(url))) return Response.json({ jobAd: { sections: { jobDescription: { text: '<p>SQL</p>' } } } });
+      const own = String(url).includes('AccorHotel') && String(url).includes('country=ng');
+      return Response.json({ content: own ? [{ id: 's1', name: 'Data Engineer, Hotels', company: { name: 'Accor' }, location: { fullLocation: 'Lagos, Nigeria' } }] : [] });
+    }
     if (String(url).includes('greenhouse')) {
       const g = (id: number, title: string, name: string) => ({
         id, title, absolute_url: `https://www.fastly.com/${id}`, company_name: 'Fastly', location: { name }, first_published: '2020-01-01T00:00:00Z',
@@ -286,10 +291,11 @@ test('job search drops unrelated, expired and repeated listings, and respects co
   });
   const res = await call('/api/search-jobs?q=Sr%20Data%20Engineer&country=NG', { headers: { Cookie } });
   const { jobs } = (await res.json()) as { jobs: { title: string; source: string }[] };
-  expect(jobs.map((j) => j.title).sort()).toEqual(['Data Engineer III', 'Senior Data Engineer', 'Staff Data Engineer']);
+  expect(jobs.map((j) => j.title).sort()).toEqual(['Data Engineer III', 'Data Engineer, Hotels', 'Senior Data Engineer', 'Staff Data Engineer']);
   expect(jobs.find((j) => j.title.startsWith('Staff'))?.source).toBe('Fastly careers');
   expect(asked.some((u) => u.includes('himalayas') && u.includes('q=Data+Engineer&'))).toBe(true);
   expect(asked.some((u) => u.includes('country=NG'))).toBe(true);
+  expect(asked.some((u) => u.includes('nhs.uk'))).toBe(false); // Only for the UK.
   expect((await call('/api/search-jobs?q=x', { headers: { Cookie } })).status).toBe(400);
 });
 

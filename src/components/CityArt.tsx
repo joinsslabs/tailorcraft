@@ -226,7 +226,7 @@ function Desk({ taken }: { taken?: boolean }) {
       <path d="M62 80a9 9 0 0 1 9-9h30a9 9 0 0 1 9 9v34H62z" fill="#2747b8" />
       <path d="M102 71a9 9 0 0 1 8 9v34H99V78c0-3 1-5 3-7z" fill="#1a318a" />
       <path d="M69 78h26M69 85h26" stroke="#5a78e0" strokeWidth="2" strokeLinecap="round" />
-      <path d="M83 114h6v26h-6zM72 143h28l-3-5H75z" fill="#17153b" />
+      {!taken && <path d="M83 114h6v26h-6zM72 143h28l-3-5H75z" fill="#17153b" />}
       {taken && (
         <>
           <svg width="158" height="119" viewBox="0 0 158 119">
@@ -239,10 +239,21 @@ function Desk({ taken }: { taken?: boolean }) {
 
       <path d="M10 116h138v7H10z" fill="#9a5624" />
       <path d="M10 116h138v2.5H10z" fill="#c97a3d" />
-      <path d="M16 123h34v31H16z" fill="#824617" />
-      <path d="M19 126h28v11H19zM19 140h28v11H19z" fill="#9a5624" />
-      <path d="M29 131h8M29 145h8" stroke="#ffd9a0" strokeWidth="2" strokeLinecap="round" />
-      <path d="M137 123h7v31h-7z" fill="#824617" />
+      {taken ? (
+        <>
+          {/* A closed front, so nothing shows under the desk once someone sits at it. */}
+          <path d="M14 123h130v33H14z" fill="#8c4d1e" />
+          <path d="M14 123h130v3H14z" fill="#6f3a13" />
+          <path d="M14 152h130v4H14z" fill="#6f3a13" />
+        </>
+      ) : (
+        <>
+          <path d="M16 123h34v31H16z" fill="#824617" />
+          <path d="M19 126h28v11H19zM19 140h28v11H19z" fill="#9a5624" />
+          <path d="M29 131h8M29 145h8" stroke="#ffd9a0" strokeWidth="2" strokeLinecap="round" />
+          <path d="M137 123h7v31h-7z" fill="#824617" />
+        </>
+      )}
 
       <path d="M22 91a3 3 0 0 1 3-3h36a3 3 0 0 1 3 3v23H22z" fill="#17153b" />
       <circle cx="43" cy="101" r="3.5" fill="#fff" opacity=".85" />

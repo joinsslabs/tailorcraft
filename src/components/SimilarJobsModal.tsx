@@ -160,7 +160,7 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
             <input
               className="input-base"
               aria-label="Job title"
-              placeholder="Job title, such as Data Engineer"
+              placeholder="Job title, such as Nurse or Chef"
               required
               minLength={2}
               value={query}
@@ -280,7 +280,7 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
             )}
           </div>
           <p className="job-credit">
-            Jobs from employers’ own careers pages,{' '}
+            Jobs from employers’ own careers pages, NHS Jobs,{' '}
             <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">
               Himalayas
             </a>{' '}
