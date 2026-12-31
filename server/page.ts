@@ -1,6 +1,9 @@
 import type { Env } from './http';
 import { readSettings } from './settings';
 
+/** The address written in index.html's link preview tags. Previews only work with full addresses. */
+const PREVIEW_ADDRESS = 'https://tailorcraftedcv.web.app';
+
 /** Serves the page with the theme already in it, so visitors never see the wrong colours first. */
 export async function themedPage(req: Request, env: Env): Promise<Response> {
   const { pathname, search, origin } = new URL(req.url);
@@ -11,7 +14,8 @@ export async function themedPage(req: Request, env: Env): Promise<Response> {
   // Hosting serves real files itself, so a file name that reaches here doesn't exist.
   if (/\.\w+$/.test(pathname)) return new Response('Not found', { status: 404 });
   const { theme } = await readSettings(env);
-  const html = env.PAGE.replace('<html ', `<html data-theme="${theme.id}" `)
+  const page = env.SITE_URL ? env.PAGE.replaceAll(PREVIEW_ADDRESS, env.SITE_URL) : env.PAGE;
+  const html = page.replace('<html ', `<html data-theme="${theme.id}" `)
     .replace(/(<meta name="theme-color" content=")[^"]*/, `$1${theme.brand}`)
     .replace('href="/favicon.svg"', `href="/icons/${theme.id}.svg"`)
     .replace('href="/apple-touch-icon.png"', `href="/icons/${theme.id}.png"`);

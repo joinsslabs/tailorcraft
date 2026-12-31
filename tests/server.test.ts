@@ -275,6 +275,9 @@ test('pages carry the chosen theme and stay on the main address', async () => {
   expect(html).toContain('href="/icons/plum.svg"');
   expect(html).toContain('href="/icons/plum.png"');
   expect(html).not.toContain('content="#17153b"');
+  // Link previews need full addresses on the site's own domain.
+  expect(html).toContain(`property="og:image" content="${ORIGIN}/share.jpg"`);
+  expect(html).toContain(`property="og:url" content="${ORIGIN}/"`);
   expect((await call('/assets/gone.js')).status).toBe(404);
   const other = await handle(new Request('https://old.test/app?x=1'), env);
   expect([other.status, other.headers.get('Location')]).toEqual([302, `${ORIGIN}/app?x=1`]);

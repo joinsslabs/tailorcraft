@@ -192,7 +192,7 @@ export function Landing({ user }: { user: User | null }) {
       <footer className="site-footer">
         <Logo size={28} />
         <p>
-          Made by Joinss Labs. The people, jobs and scores pictured are examples.
+          Made by SSLABS. The people, jobs and scores pictured are examples.
         </p>
       </footer>
     </div>
