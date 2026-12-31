@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { DeskTakenArt, Skyline, TowerArt } from '../components/CityArt';
-import { ApplyArt, CompareArt, ExportArt, ImproveArt } from '../components/LandingArt';
+import { GapFinder } from '../components/GapFinder';
+import { ApplyArt, ExportArt, ImproveArt } from '../components/LandingArt';
 import { MatchDemo } from '../components/MatchDemo';
 import { Logo } from '../components/Logo';
 import { fetchPlan, formatPlan, type Plan, type User } from '../lib/account';
@@ -104,9 +105,9 @@ export function Landing({ user }: { user: User | null }) {
           <article>
             <div>
               <h2>See the gaps in seconds</h2>
-              <p>Upload a PDF or Word file and paste the job link or text. You see which keywords you already cover and which you don’t.</p>
+              <p>Upload your resume and paste the job. Every skill the employer asks for is checked against what you’ve written, so you know what to fix before you apply.</p>
             </div>
-            <CompareArt />
+            <GapFinder />
           </article>
           <article>
             <div>

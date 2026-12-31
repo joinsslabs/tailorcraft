@@ -2529,8 +2529,20 @@ html { scroll-behavior: smooth; }
 .art-svg .chip-off-text { fill: var(--rose); }
 .art-svg .cross { stroke: var(--rose); stroke-width: 4; stroke-linecap: round; }
 .art-svg .wire path { fill: none; stroke: var(--accent); stroke-width: 4.5; stroke-linecap: round; }
-.art-svg .wire .off { stroke: var(--rose-bg); stroke-dasharray: 1 11; }
-.art-svg .knot { fill: #fff; stroke: var(--accent); stroke-width: 4; }
+.art-svg .wire .off { stroke: #ff8fa3; stroke-dasharray: 1 11; }
+.art-svg .wire path { transition: opacity 0.25s; }
+.art-svg .dim { opacity: 0.4; }
+.art-svg .soft { opacity: 0.6; }
+.gaps { border-radius: 18px; overflow: hidden; background: var(--brand-deep); color: var(--on-brand); }
+.gaps .art-svg { border-radius: 0; }
+.gaps-bar { padding: 18px 22px 20px; }
+.gaps-bar div { display: flex; flex-wrap: wrap; gap: 8px; }
+.gaps-bar button { font: 600 1rem/1 var(--sans); min-height: 44px; padding: 0 clamp(9px, 2.6vw, 16px); border-radius: 9px; border: 2px solid color-mix(in srgb, var(--on-brand) 45%, var(--brand-deep)); background: none; color: inherit; cursor: pointer; }
+.gaps-bar button:hover { border-color: var(--on-brand); }
+.gaps-bar button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.gaps-bar button.missing[aria-pressed='true'] { background: var(--rose-bg); border-color: var(--rose-bg); color: var(--rose); }
+.gaps-bar button:focus-visible { outline: 3px solid var(--on-brand); outline-offset: 2px; }
+.how .gaps-bar p { color: inherit; margin-top: 14px; min-height: 1.5em; }
 .art-svg .under { fill: #fff; opacity: 0.55; }
 .art-svg .key-edge { fill: var(--brand-deep); }
 .art-svg .key.light { fill: #f2f3f8; }

@@ -6,7 +6,7 @@ import { Person } from './Person';
 
 const INK = '#151b2e';
 
-const Sheet = ({ x, y, w, h, r = 0 }: { x: number; y: number; w: number; h: number; r?: number }) => (
+export const Sheet = ({ x, y, w, h, r = 0 }: { x: number; y: number; w: number; h: number; r?: number }) => (
   <g transform={r ? `rotate(${r} ${x + w / 2} ${y + h / 2})` : undefined}>
     <rect x={x + 6} y={y + 12} width={w} height={h} rx="10" className="drop" />
     <rect x={x} y={y} width={w} height={h} rx="10" fill="#fff" />
@@ -21,13 +21,13 @@ const Rows = ({ x, y, widths, gap = 14, h = 6 }: { x: number; y: number; widths:
   </>
 );
 
-const T = ({ x, y, size = 18, bold, fill = INK, children }: { x: number; y: number; size?: number; bold?: boolean; fill?: string; children: string }) => (
+export const T = ({ x, y, size = 18, bold, fill = INK, children }: { x: number; y: number; size?: number; bold?: boolean; fill?: string; children: string }) => (
   <text x={x} y={y} fontSize={size} fontWeight={bold ? 700 : 500} fill={fill}>
     {children}
   </text>
 );
 
-const Photo = ({ x, y, r, who, id }: { x: number; y: number; r: number; who: number; id: string }) => (
+export const Photo = ({ x, y, r, who, id }: { x: number; y: number; r: number; who: number; id: string }) => (
   <g transform={`translate(${x} ${y})`}>
     <clipPath id={id}>
       <circle r={r} />
@@ -39,8 +39,8 @@ const Photo = ({ x, y, r, who, id }: { x: number; y: number; r: number; who: num
   </g>
 );
 
-const Chip = ({ x, y, w, children, off }: { x: number; y: number; w: number; children: string; off?: boolean }) => (
-  <g>
+export const Chip = ({ x, y, w, children, off, dim }: { x: number; y: number; w: number; children: string; off?: boolean; dim?: boolean }) => (
+  <g className={dim ? 'soft' : undefined}>
     <rect x={x} y={y} width={w} height="36" rx="8" className={off ? 'chip-off' : 'chip'} />
     <text x={x + 13} y={y + 24} fontSize="18" fontWeight="700" className={off ? 'chip-off-text' : 'chip-text'}>
       {children}
@@ -48,60 +48,12 @@ const Chip = ({ x, y, w, children, off }: { x: number; y: number; w: number; chi
   </g>
 );
 
-const Dots = () => (
+export const Dots = () => (
   <g className="dots">
     {Array.from({ length: 96 }, (_, i) => (
       <circle key={i} cx={28 + (i % 12) * 54} cy={26 + Math.floor(i / 12) * 57} r="2" />
     ))}
   </g>
-);
-
-export const CompareArt = () => (
-  <svg className="art-svg on-brand" viewBox="0 0 650 450" role="img" aria-label="Skills in a payroll job post joined by lines to the same skills on a resume. SAP is missing.">
-    <Dots />
-    <Sheet x={36} y={34} w={236} h={382} />
-    <rect x="58" y="56" width="42" height="42" rx="9" className="brandfill" />
-    <path d="M69 88V70l10-6 10 6v18zM76 88v-8h6v8z" fill="#fff" fillRule="evenodd" />
-    <T x={112} y={75} size={19} bold>Payroll Officer</T>
-    <Rows x={112} y={86} widths={[84]} />
-    <T x={58} y={138} size={15} fill="#596176">Must have</T>
-    <Chip x={58} y={150} w={116}>Budgeting</Chip>
-    <Chip x={58} y={198} w={84}>Payroll</Chip>
-    <Chip x={58} y={246} w={72}>Excel</Chip>
-    <T x={58} y={314} size={15} fill="#596176">Nice to have</T>
-    <Chip x={58} y={326} w={66} off>SAP</Chip>
-    <Rows x={58} y={380} widths={[184, 130]} gap={12} />
-
-    <Sheet x={378} y={34} w={236} h={382} />
-    <Photo x={422} y={78} r={24} who={4} id="photo-a" />
-    <T x={456} y={74} size={19} bold>Zainab Musa</T>
-    <Rows x={456} y={84} widths={[112]} />
-    <path d="M400 114h192" className="rule" />
-    <Rows x={400} y={128} widths={[186, 150]} />
-    <Chip x={400} y={160} w={72}>Excel</Chip>
-    <Rows x={482} y={175} widths={[92]} />
-    <Rows x={400} y={212} widths={[176]} />
-    <Chip x={400} y={230} w={116}>Budgeting</Chip>
-    <Rows x={526} y={245} widths={[58]} />
-    <Rows x={400} y={282} widths={[190, 120]} />
-    <Chip x={400} y={314} w={84}>Payroll</Chip>
-    <Rows x={494} y={329} widths={[84]} />
-    <Rows x={400} y={368} widths={[180, 140]} />
-
-    <g className="wire">
-      <path d="M174 168C300 168 290 248 400 248" />
-      <path d="M142 216C290 216 300 332 400 332" />
-      <path d="M130 264C300 264 280 178 400 178" />
-      <path d="M124 344C190 344 250 372 306 372" className="off" />
-    </g>
-    <g className="knot">
-      {[[174, 168], [142, 216], [130, 264], [400, 248], [400, 332], [400, 178]].map(([x, y]) => (
-        <circle key={`${x}${y}`} cx={x} cy={y} r="6.5" />
-      ))}
-    </g>
-    <circle cx="324" cy="372" r="19" className="chip-off" />
-    <path d="M317 365l14 14M331 365l-14 14" className="cross" />
-  </svg>
 );
 
 const Key = ({ x, letter, label, light }: { x: number; letter: string; label: string; light?: boolean }) => (
