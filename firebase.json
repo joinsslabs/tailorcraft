@@ -1,6 +1,6 @@
 {
   "firestore": {
-    "database": "(default)",
+    "database": "tailorcraftedcv",
     "location": "eur3",
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
@@ -8,7 +8,7 @@
   "functions": [
     {
       "source": "functions",
-      "codebase": "default",
+      "codebase": "tailorcraftedcv",
       "ignore": [
         "node_modules",
         ".secret.local",
@@ -55,7 +55,7 @@
       {
         "source": "**",
         "function": {
-          "functionId": "web",
+          "functionId": "tailorcraftedcvWeb",
           "region": "europe-west1"
         }
       }

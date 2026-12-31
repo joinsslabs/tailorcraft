@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "preview": "npm run build && npm run emulators",
     "test": "npx -y firebase-tools@16 emulators:exec --only firestore --project demo-tailorcraftedcv \"vitest run\"",
-    "deploy": "npm run build && npx -y firebase-tools@16 deploy",
+    "deploy": "npm run build && npx -y firebase-tools@16 deploy --only hosting:tailorcraftedcv,functions:tailorcraftedcv,firestore:tailorcraftedcv",
     "emulators": "npx -y firebase-tools@16 emulators:start --project demo-tailorcraftedcv"
   },
   "dependencies": {

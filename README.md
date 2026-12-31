@@ -10,7 +10,7 @@ Tailor a resume, cover letter and LinkedIn profile to a job description. Every s
 ```bash
 npm install
 npm --prefix functions install
-printf 'RESEND_API_KEY=unset\nPAYSTACK_SECRET_KEY=unset\n' > functions/.secret.local
+printf 'TAILORCRAFTEDCV_RESEND_API_KEY=unset\nTAILORCRAFTEDCV_PAYSTACK_SECRET_KEY=unset\n' > functions/.secret.local
 npm run dev
 ```
 
@@ -39,7 +39,7 @@ Themes are listed in `src/lib/themes.ts`, with colours in `src/index.css` and ic
 
 ## Deploy
 
-You need a Firebase project on the Blaze (pay as you go) plan, which functions require.
+You need a Firebase project on the Blaze (pay as you go) plan, which functions require. It can hold other apps: this one has its own site, database, functions codebase and secrets, all named after it. Always deploy with the script or with `--only`.
 
 ```bash
 bash scripts/go-live.sh <project-id>
@@ -51,8 +51,8 @@ The script creates the database and the Hosting site, fills in placeholders for 
 
 Then:
 
-1. **Email:** verify your sending domain in [Resend](https://resend.com), then run `npx firebase-tools@16 functions:secrets:set RESEND_API_KEY --project <project-id>`. The sender is `EMAIL_FROM` in `functions/.env`.
-2. **Paystack:** create a plan, put its `PLN_...` code in `PAYSTACK_PLAN_CODE` in `functions/.env`, and set `PAYSTACK_SECRET_KEY` the same way. The site reads the price and billing interval from the plan.
+1. **Email:** verify your sending domain in [Resend](https://resend.com), then run `npx firebase-tools@16 functions:secrets:set TAILORCRAFTEDCV_RESEND_API_KEY --project <project-id>`. The sender is `EMAIL_FROM` in `functions/.env`.
+2. **Paystack:** create a plan, put its `PLN_...` code in `PAYSTACK_PLAN_CODE` in `functions/.env`, and set `TAILORCRAFTEDCV_PAYSTACK_SECRET_KEY` the same way. The site reads the price and billing interval from the plan.
 3. In the Paystack dashboard, set the webhook URL to `<SITE_URL>/api/billing/webhook`. Renewals and cancellations arrive there.
 4. Deploy again so the new values are used.
 

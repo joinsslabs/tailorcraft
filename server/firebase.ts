@@ -9,12 +9,15 @@ import { handle } from './index';
 import { purgeExpired } from './auth';
 import type { Env } from './http';
 
+// The Firebase project hosts other apps too, so the database, functions and secrets all carry this app's name.
+const DATABASE = 'tailorcraftedcv';
+
 // maxInstances caps the bill if the site is flooded.
 setGlobalOptions({ region: 'europe-west1', maxInstances: 10 });
 initializeApp();
 
-const resendKey = defineSecret('RESEND_API_KEY');
-const paystackKey = defineSecret('PAYSTACK_SECRET_KEY');
+const resendKey = defineSecret('TAILORCRAFTEDCV_RESEND_API_KEY');
+const paystackKey = defineSecret('TAILORCRAFTEDCV_PAYSTACK_SECRET_KEY');
 const secrets = [resendKey, paystackKey];
 const emulated = process.env.FUNCTIONS_EMULATOR === 'true';
 
@@ -24,7 +27,7 @@ const secret = (value: string) => (value && value !== 'unset' ? value : undefine
 let env: Env | undefined;
 const getEnv = (): Env =>
   (env ??= {
-    db: getFirestore(),
+    db: getFirestore(DATABASE),
     PAGE: readFileSync(new URL('./page.html', import.meta.url), 'utf8'),
     SITE_URL: emulated ? '' : (process.env.SITE_URL ?? ''),
     PRO_EMAILS: process.env.PRO_EMAILS ?? '',
@@ -36,7 +39,7 @@ const getEnv = (): Env =>
     LOG_EMAILS: emulated,
   });
 
-export const web = onRequest({ secrets, memory: '512MiB', concurrency: 40, invoker: 'public' }, async (req, res) => {
+export const tailorcraftedcvWeb = onRequest({ secrets, memory: '512MiB', concurrency: 40, invoker: 'public' }, async (req, res) => {
   const headers = new Headers();
   for (const [name, value] of Object.entries(req.headers)) {
     if (value !== undefined) headers.set(name, Array.isArray(value) ? value.join(', ') : value);
@@ -54,6 +57,6 @@ export const web = onRequest({ secrets, memory: '512MiB', concurrency: 40, invok
   res.end(Buffer.from(await reply.arrayBuffer()));
 });
 
-export const cleanup = onSchedule({ schedule: '17 3 * * *', secrets }, async () => {
+export const tailorcraftedcvCleanup = onSchedule({ schedule: '17 3 * * *', secrets }, async () => {
   await purgeExpired(getEnv());
 });
