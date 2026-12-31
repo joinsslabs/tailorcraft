@@ -126,7 +126,7 @@ export function Root() {
   if (maintenance && !user.role) {
     return (
       <Splash>
-        <h1>ApplySharp is paused</h1>
+        <h1>TailorCraftedCV is paused</h1>
         <p>{maintenance}</p>
         <p>Your saved work is safe in this browser.</p>
         <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>

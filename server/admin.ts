@@ -108,8 +108,8 @@ export async function inviteAdmin(req: Request, env: Env): Promise<Response> {
   const emailed = await sendEmail(
     env,
     email,
-    'You can now help manage ApplySharp',
-    `${user.email} has invited you to help manage ApplySharp.\n\nSign in with this email address: ${new URL(req.url).origin}/admin\n\nIf you weren't expecting this, you can ignore it.`
+    'You can now help manage TailorCraftedCV',
+    `${user.email} has invited you to help manage TailorCraftedCV.\n\nSign in with this email address: ${new URL(req.url).origin}/admin\n\nIf you weren't expecting this, you can ignore it.`
   ).then(
     () => true,
     () => false

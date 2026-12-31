@@ -1,6 +1,6 @@
 /** Browser storage kept separate per account, so shared computers don't mix people's resumes. */
 export function userStorage(userId: string) {
-  const keyFor = (name: string) => `applysharp:${userId}:${name}`;
+  const keyFor = (name: string) => `tailorcraftedcv:${userId}:${name}`;
 
   return {
     read<T>(name: string, fallback: T, legacyKey?: string): T {

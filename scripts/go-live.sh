@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sets up a Firebase project for ApplySharp and deploys it. Safe to run again.
+# Sets up a Firebase project for TailorCraftedCV and deploys it. Safe to run again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 project="${1:?Usage: bash scripts/go-live.sh <firebase-project-id> [web-address-name]}"

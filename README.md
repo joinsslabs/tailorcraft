@@ -1,4 +1,4 @@
-# ApplySharp
+# TailorCraftedCV
 
 Tailor a resume, cover letter and LinkedIn profile to a job description. Every suggested edit is shown as a diff that you accept, edit or reject.
 
@@ -45,7 +45,7 @@ You need a Firebase project on the Blaze (pay as you go) plan, which functions r
 bash scripts/go-live.sh <project-id>
 ```
 
-`.web.app` names are shared by everyone on Firebase. If `tailorresume` is taken, add another as a second value: `bash scripts/go-live.sh <project-id> <name>`. The script saves it in `firebase.json` and `functions/.env`; commit those.
+`.web.app` names are shared by everyone on Firebase. If `tailorcraftedcv` is taken, add another as a second value: `bash scripts/go-live.sh <project-id> <name>`. The script saves it in `firebase.json` and `functions/.env`; commit those.
 
 The script creates the database and the Hosting site, fills in placeholders for keys that aren't set, builds and deploys. It is safe to run again. After the first time, `npm run deploy -- --project <project-id>` is enough.
 
@@ -62,10 +62,10 @@ Refunds don't end access automatically: set the user's `pro_until` to `0` in Fir
 
 ## Web addresses
 
-`SITE_URL` in `functions/.env` is the main address, and pages opened on any other address go there. It starts as the `.web.app` address. To move to `applysharp.joinsslabs.com`:
+`SITE_URL` in `functions/.env` is the main address, and pages opened on any other address go there. It starts as the `.web.app` address. To move to `tailorcraftedcv.joinsslabs.com`:
 
 1. In the Firebase console, open Hosting, choose the site and add the custom domain.
 2. Add the DNS records it shows to joinsslabs.com at Hostinger, and wait until Firebase says Connected.
-3. Set `SITE_URL=https://applysharp.joinsslabs.com`, deploy, and update the Paystack webhook URL.
+3. Set `SITE_URL=https://tailorcraftedcv.joinsslabs.com`, deploy, and update the Paystack webhook URL.
 
 Do this before people start using the site: saved resumes live in the browser per address, so they don't follow a change of address.

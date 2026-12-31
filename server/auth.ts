@@ -114,8 +114,8 @@ async function sendCode(env: Env, email: string, code: string) {
   await sendEmail(
     env,
     email,
-    `${code} is your ApplySharp sign-in code`,
-    `Your ApplySharp sign-in code is ${code}\n\nIt expires in 10 minutes. If you didn't ask for it, you can ignore this email. Never share this code with anyone.`
+    `${code} is your TailorCraftedCV sign-in code`,
+    `Your TailorCraftedCV sign-in code is ${code}\n\nIt expires in 10 minutes. If you didn't ask for it, you can ignore this email. Never share this code with anyone.`
   );
 }
 

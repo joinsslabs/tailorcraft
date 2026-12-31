@@ -305,7 +305,7 @@ export function ApplyAssistant({
                 className="btn-bookmarklet"
                 onCopied={() => onNotify('Bookmark code copied. Paste it as the address of a new bookmark.')}
               >
-                ApplySharp Auto-Fill
+                TailorCraftedCV Auto-Fill
               </Bookmarklet>
             )}
           </li>

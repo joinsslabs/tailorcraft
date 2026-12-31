@@ -80,9 +80,9 @@ export function Landing({ user }: { user: User | null }) {
       <main>
         <section className="hero">
           <div className="hero-copy">
-            <h1>Send a sharper application.</h1>
+            <h1>Send a stronger application.</h1>
             <p>
-              Paste a job description. ApplySharp shows how well your resume matches and suggests
+              Paste a job description. TailorCraftedCV shows how well your resume matches and suggests
               edits, one at a time. You keep only what’s true.
             </p>
             <Go to={appPath} className="btn btn-accent">

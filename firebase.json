@@ -17,7 +17,7 @@
     }
   ],
   "hosting": {
-    "site": "tailorresume",
+    "site": "tailorcraftedcv",
     "public": "dist",
     "headers": [
       {

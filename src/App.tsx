@@ -634,9 +634,9 @@ export default function App({ user, onSignOut }: AppProps) {
       {/* Top Navigation Bar */}
       <header className="topbar no-print">
         <div className="topbar-left">
-          <a className="brand" href="/" aria-label="ApplySharp home">
+          <a className="brand" href="/" aria-label="TailorCraftedCV home">
             <LogoMark size={30} />
-            <span className="logo-word">ApplySharp</span>
+            <span className="logo-word">TailorCraftedCV</span>
           </a>
 
           <div className="preset-bar">
@@ -812,7 +812,7 @@ export default function App({ user, onSignOut }: AppProps) {
                     setShowExportMenu(false);
                     saveBlob(
                       new Blob([JSON.stringify(resume, null, 2)], { type: 'application/json' }),
-                      'applysharp-resume.json'
+                      'tailorcraftedcv-resume.json'
                     );
                   }}
                 >
@@ -1467,7 +1467,7 @@ export default function App({ user, onSignOut }: AppProps) {
             setJobDescription(job.description);
             resetQueue();
             setShowSimilarModal(false);
-            showToast(`Loaded "${job.title}" into ApplySharp`);
+            showToast(`Loaded "${job.title}" into TailorCraftedCV`);
           }}
           onTrack={(job: DiscoveredJob, markApplied: boolean, tailored: ResumeData) => {
             // Opening, re-opening and marking a role applied all update the same entry.

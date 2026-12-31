@@ -85,7 +85,7 @@ export async function parseUploadedResumeFile(
       // reported below
     }
     if (!parsed || !Array.isArray(parsed.experience)) {
-      throw new Error('This is not a ApplySharp resume backup (.json).');
+      throw new Error('This is not a TailorCraftedCV resume backup (.json).');
     }
     return { resume: normalizeResume(parsed), rawText: text };
   }

@@ -47,7 +47,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
         <Logo size={36} />
       </a>
       <main className="signin-panel">
-        <h1>{challenge ? 'Check your email' : 'Sign in to ApplySharp'}</h1>
+        <h1>{challenge ? 'Check your email' : 'Sign in to TailorCraftedCV'}</h1>
         <p>
           {challenge
             ? `We sent an 8-digit code to ${email.trim()}. It works for 10 minutes.`

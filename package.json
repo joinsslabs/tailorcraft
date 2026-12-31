@@ -1,5 +1,5 @@
 {
-  "name": "applysharp",
+  "name": "tailorcraftedcv",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -8,9 +8,9 @@
     "build": "tsc -b && vite build && vite build --config vite.server.config.ts",
     "lint": "oxlint",
     "preview": "npm run build && npm run emulators",
-    "test": "npx -y firebase-tools@16 emulators:exec --only firestore --project demo-applysharp \"vitest run\"",
+    "test": "npx -y firebase-tools@16 emulators:exec --only firestore --project demo-tailorcraftedcv \"vitest run\"",
     "deploy": "npm run build && npx -y firebase-tools@16 deploy",
-    "emulators": "npx -y firebase-tools@16 emulators:start --project demo-applysharp"
+    "emulators": "npx -y firebase-tools@16 emulators:start --project demo-tailorcraftedcv"
   },
   "dependencies": {
     "docx": "^9.23.0",

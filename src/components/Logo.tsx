@@ -15,6 +15,6 @@ export const LogoMark: React.FC<{ size?: number }> = ({ size = 32 }) => (
 export const Logo: React.FC<{ size?: number }> = ({ size = 32 }) => (
   <span className="logo">
     <LogoMark size={size} />
-    <span className="logo-word">ApplySharp</span>
+    <span className="logo-word">TailorCraftedCV</span>
   </span>
 );

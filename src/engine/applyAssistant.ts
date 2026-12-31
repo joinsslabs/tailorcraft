@@ -79,7 +79,7 @@ export function autoFillPayload(
 ): string {
   const link = (pattern: RegExp) => resume.links.find((l) => pattern.test(l)) ?? '';
   return JSON.stringify({
-    applysharp: 1,
+    tailorcraftedcv: 1,
     name: resume.name,
     email: resume.email,
     phone: resume.phone,

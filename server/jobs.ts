@@ -89,7 +89,7 @@ async function fetchPage(start: URL): Promise<Response> {
     const res = await publicFetch(url, {
       signal,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; ApplySharp job importer)',
+        'User-Agent': 'Mozilla/5.0 (compatible; TailorCraftedCV job importer)',
         Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
         'Accept-Language': 'en',
       },
@@ -416,10 +416,10 @@ export async function searchJobs(req: Request, env: Env): Promise<Response> {
  * copied, fills what it recognises, outlines it, and never submits or touches consent or diversity questions.
  */
 const AUTOFILL = String.raw`(async function(){
-var d=null,parse=function(t){try{var v=JSON.parse(t);return v&&v.applysharp?v:null}catch(e){return null}};
+var d=null,parse=function(t){try{var v=JSON.parse(t);return v&&v.tailorcraftedcv?v:null}catch(e){return null}};
 try{d=parse(await navigator.clipboard.readText())}catch(e){}
-if(!d)d=parse(prompt('Paste the details you copied in ApplySharp (Ctrl+V or Cmd+V):')||'');
-if(!d){alert('ApplySharp: no details found. Click "Copy details and open the job" in ApplySharp first, then try again.');return}
+if(!d)d=parse(prompt('Paste the details you copied in TailorCraftedCV (Ctrl+V or Cmd+V):')||'');
+if(!d){alert('TailorCraftedCV: no details found. Click "Copy details and open the job" in TailorCraftedCV first, then try again.');return}
 var docs=[document],framed=false;
 document.querySelectorAll('iframe').forEach(function(f){try{if(f.contentDocument&&f.contentDocument.querySelector('input,textarea'))docs.push(f.contentDocument)}catch(e){framed=true}
 if(/greenhouse|lever|ashby|workable|smartrecruiters/.test(f.src||'')&&!f.contentDocument)framed=true});
@@ -470,7 +470,7 @@ var lg=g.querySelector('legend'),h=clean((lg&&lg.innerText)||g.getAttribute('ari
 if(!h||skip.test(h))return;var a=yesNo(h);
 var hit=a&&r.find(function(x){return clean(x.labels&&x.labels[0]&&x.labels[0].innerText)===clean(a)});
 if(hit){hit.click();mark(hit)}else todo.push(h)})});
-var msg=filled?'ApplySharp filled '+filled+' field'+(filled===1?'':'s')+', outlined in blue. Check each one, attach your resume, then submit it yourself.':framed?'ApplySharp could not reach this form because it sits inside a frame. Open the form in its own tab and click the bookmark again.':'ApplySharp found nothing to fill here. Go to the page with the application form and click the bookmark again.';
+var msg=filled?'TailorCraftedCV filled '+filled+' field'+(filled===1?'':'s')+', outlined in blue. Check each one, attach your resume, then submit it yourself.':framed?'TailorCraftedCV could not reach this form because it sits inside a frame. Open the form in its own tab and click the bookmark again.':'TailorCraftedCV found nothing to fill here. Go to the page with the application form and click the bookmark again.';
 if(todo.length)msg+='\n\nStill needs you:\n- '+todo.slice(0,8).map(function(t){return t.slice(0,70)}).join('\n- ');
 alert(msg);
 })();`;

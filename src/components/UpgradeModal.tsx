@@ -34,7 +34,7 @@ export function UpgradeModal({ onClose }: { onClose: () => void }) {
       </ul>
       {plan && <p className="upgrade-price">{formatPlan(plan)}. Cancel any time.</p>}
       {plan === null && (
-        <p className="modal-desc">Subscriptions aren’t open yet. Everything else in ApplySharp is free.</p>
+        <p className="modal-desc">Subscriptions aren’t open yet. Everything else in TailorCraftedCV is free.</p>
       )}
       {error && (
         <div className="modal-error" role="alert">

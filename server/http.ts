@@ -4,7 +4,7 @@ export interface Env {
   db: Firestore;
   /** The built index.html. */
   PAGE: string;
-  /** The site's main address, such as https://applysharp.web.app. Unset in development. */
+  /** The site's main address, such as https://tailorcraftedcv.web.app. Unset in development. */
   SITE_URL: string;
   PRO_EMAILS: string;
   OWNER_EMAIL: string;
