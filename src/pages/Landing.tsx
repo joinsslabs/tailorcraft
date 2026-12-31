@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { DeskTakenArt, Skyline, TowerArt } from '../components/CityArt';
 import { GapGame } from '../components/GapGame';
 import { Go } from '../components/Go';
-import { ApplyArt, ExportArt, ImproveArt } from '../components/LandingArt';
+import { EditReel } from '../components/EditReel';
+import { ApplyArt, ExportArt } from '../components/LandingArt';
 import { MatchDemo } from '../components/MatchDemo';
+import { Questions } from '../components/Questions';
 import { Logo } from '../components/Logo';
 import { fetchPlan, formatPlan, type Plan, type User } from '../lib/account';
 
@@ -21,25 +23,6 @@ const PRO = [
   'Every result scored and ranked against you',
   'Apply assistant that tailors your resume, letter and answers',
   'Auto-fill button for application forms',
-];
-
-const FAQ: [string, string][] = [
-  [
-    'Where does my resume go?',
-    'It stays in your browser. Our server keeps your email address, your sign-in and your subscription status. If you switch on the optional AI rewrite, your resume text goes to the AI provider you choose, using your own key.',
-  ],
-  [
-    'Will this get me past every ATS?',
-    'No tool can promise that. The score shows how much of the job’s language appears in your resume. It isn’t a score from any employer’s system.',
-  ],
-  [
-    'Does it make things up?',
-    'The built-in suggestions add a keyword in plain words and never invent a number or a result. AI rewrites are told not to, but check them closely. You decide whether each one is true. Mark a skill “Never used” and it won’t come back.',
-  ],
-  [
-    'Can I cancel Pro?',
-    'Yes, from the account menu at any time. You keep Pro until the end of the period you’ve paid for.',
-  ],
 ];
 
 export function Landing({ user }: { user: User | null }) {
@@ -95,14 +78,9 @@ export function Landing({ user }: { user: User | null }) {
           />
         </section>
 
+        <EditReel />
+
         <section className="how">
-          <article>
-            <div>
-              <h2>Keep only what’s true</h2>
-              <p>Go through the suggestions with two keys. Each edit shows the exact words that change, and you can undo it.</p>
-            </div>
-            <ImproveArt />
-          </article>
           <article>
             <div>
               <h2>Send it looking right</h2>
@@ -153,17 +131,7 @@ export function Landing({ user }: { user: User | null }) {
           </div>
         </section>
 
-        <section className="faq">
-          <h2>Before you hand over your resume</h2>
-          <div>
-            {FAQ.map(([q, a]) => (
-              <details key={q}>
-                <summary>{q}</summary>
-                <p>{a}</p>
-              </details>
-            ))}
-          </div>
-        </section>
+        <Questions />
 
         <section className="last-call">
           <Skyline />

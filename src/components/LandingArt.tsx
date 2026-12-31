@@ -47,57 +47,6 @@ const Dots = () => (
   </g>
 );
 
-const Key = ({ x, letter, label, light }: { x: number; letter: string; label: string; light?: boolean }) => (
-  <g transform={`translate(${x} 316)`}>
-    <rect y="10" width="122" height="100" rx="16" className={light ? 'key-edge light' : 'key-edge'} />
-    <rect width="122" height="98" rx="16" className={light ? 'key light' : 'key'} />
-    <rect x="9" y="6" width="104" height="80" rx="11" fill="#fff" opacity={light ? 0.75 : 0.09} />
-    <text x="61" y="52" textAnchor="middle" fontSize="40" fontWeight="800" className="key-letter" fill={light ? INK : '#fff'}>
-      {letter}
-    </text>
-    <text x="61" y="76" textAnchor="middle" fontSize="16" fontWeight="600" fill={light ? INK : '#fff'}>
-      {label}
-    </text>
-  </g>
-);
-
-export const ImproveArt = () => (
-  <svg className="art-svg on-accent" viewBox="0 0 650 450" role="img" aria-label="A suggested edit to one line of a resume, with an Accept key and a Reject key">
-    <Dots />
-    <g className="under">
-      <rect x="92" y="52" width="470" height="220" rx="12" transform="rotate(4 327 162)" />
-      <rect x="92" y="48" width="470" height="220" rx="12" transform="rotate(1.5 327 158)" />
-    </g>
-    <g transform="rotate(-2 320 160)">
-      <Sheet x={78} y={36} w={490} h={238} />
-      <T x={108} y={76} size={20} bold>Customer Support Lead</T>
-      <Rows x={108} y={88} widths={[150]} />
-      <rect x="440" y="56" width="104" height="32" rx="8" fill="#dff5ea" />
-      <T x={452} y={78} size={17} bold fill="#04603f">+6 match</T>
-      <path d="M108 112h436" className="rule" />
-      <circle cx="113" cy="143" r="4" className="brandfill" />
-      <T x={130} y={150} size={22}>Trained 12 new starters</T>
-      <rect x="366" y="130" width="156" height="27" rx="4" fill="#fdeef0" />
-      <T x={371} y={150} size={22} fill="#b8233f">on the system</T>
-      <path d="M369 144h148" stroke="#b8233f" strokeWidth="2" />
-      <rect x="126" y="166" width="338" height="30" rx="4" fill="#cdeedd" />
-      <T x={131} y={188} size={22} bold fill="#04603f">on Salesforce and our helpdesk</T>
-      <circle cx="113" cy="224" r="4" className="brandfill" />
-      <Rows x={130} y={221} widths={[380, 260]} gap={18} />
-    </g>
-    <g transform="translate(560 214) rotate(38)">
-      <path d="M-11-118h22V20h-22z" className="brandfill" />
-      <path d="M3-118h8V20H3z" fill="#000" opacity=".22" />
-      <path d="M-11-130a4 4 0 0 1 4-4H7a4 4 0 0 1 4 4v12h-22z" fill="#ff9d85" />
-      <path d="M-11-120h22v8h-22z" fill="#d5d9e8" />
-      <path d="M-11 20h22L0 48z" fill="#f3d2ac" />
-      <path d="M-4.5 37h9L0 48z" fill="#151b2e" />
-    </g>
-    <Key x={190} letter="A" label="Accept" />
-    <Key x={338} letter="R" label="Reject" light />
-  </svg>
-);
-
 export const ExportArt = () => (
   <svg className="art-svg on-pale" viewBox="0 0 650 450" role="img" aria-label="A one-page resume with a matching cover letter and a Word copy">
     <Dots />
