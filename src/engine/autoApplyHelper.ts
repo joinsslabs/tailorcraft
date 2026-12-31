@@ -1,52 +1,3 @@
-import type { ResumeData } from '../types';
-
-export function extractApplyEmail(description: string, url?: string): string | null {
-  if (url && url.toLowerCase().startsWith('mailto:')) {
-    return url.slice(7).split('?')[0].trim();
-  }
-  const matches = description.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g);
-  if (!matches || matches.length === 0) return null;
-
-  // Prefer recruiting/jobs/careers emails
-  const preferred = matches.find((m) =>
-    /^(jobs|careers|talent|recruiting|hr|apply|hiring)@/i.test(m)
-  );
-  return preferred || matches[0];
-}
-
-export function buildMailtoHref(
-  email: string,
-  roleTitle: string,
-  company: string,
-  resume: ResumeData,
-  coverLetter: string
-): string {
-  const subject = `Application for ${roleTitle}${company ? ` at ${company}` : ''} — ${resume.name}`;
-  const body = `${coverLetter}\n\n---\nResume attached.${resume.links.length ? `\nLinks: ${resume.links.join(', ')}` : ''}`;
-  return `mailto:${encodeURIComponent(email).replace('%40', '@')}?subject=${encodeURIComponent(
-    subject
-  )}&body=${encodeURIComponent(body)}`;
-}
-
-export interface AutoFillProfile {
-  name: string;
-  email: string;
-  phone: string;
-  location: string;
-  linkedin: string;
-  github: string;
-  workAuth: string;
-  noticePeriod: string;
-  salary: string;
-  coverLetter: string;
-}
-
-/** `script` comes from the Pro API; the profile is inserted here so it stays in the browser. */
-export function buildAutoFillBookmarklet(script: string, profile: AutoFillProfile): string {
-  const code = script.replace('__PROFILE__', () => JSON.stringify(profile));
-  return `javascript:${encodeURIComponent(code.replace(/\n/g, ''))}`;
-}
-
 export function generateGrabJobBookmarklet(): string {
   const code = `(function(){
     var sel=(window.getSelection&&window.getSelection().toString().trim())||'';
@@ -73,3 +24,7 @@ export function generateGrabJobBookmarklet(): string {
   })();`;
   return `javascript:${encodeURIComponent(code.replace(/\n\s*/g, ''))}`;
 }
+
+/** The auto-fill script holds no personal details. It reads them from the clipboard when clicked. */
+export const buildAutoFillBookmarklet = (script: string) =>
+  `javascript:${encodeURIComponent(script.replace(/\n/g, ''))}`;

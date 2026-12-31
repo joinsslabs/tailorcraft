@@ -16,7 +16,7 @@ const PRO = [
   'Everything in Free',
   'Search live job boards from your resume',
   'Every result scored and ranked against you',
-  'Application packets and pre-written emails',
+  'Apply assistant that tailors your resume, letter and answers',
   'Auto-fill button for application forms',
 ];
 

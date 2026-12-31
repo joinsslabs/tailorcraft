@@ -236,3 +236,31 @@ test('sign-ins are logged with their location, and errors are logged', async () 
   expect(errors.entries[0].detail).toBe('Browser, /app: x is undefined');
   expect(errors.entries[1].detail).toContain('email service error 422');
 });
+
+test('job search drops unrelated, expired and repeated listings, and respects country', async () => {
+  const Cookie = await signIn('raphael@joinsslabs.com');
+  const now = Date.now() / 1000;
+  const h = (title: string, over = {}) => ({
+    title, companyName: 'Acme', description: '<p>SQL</p>', guid: title, applicationLink: `https://himalayas.app/${title.length}`,
+    locationRestrictions: ['Nigeria'], pubDate: now - 86400, expiryDate: now + 86400, ...over,
+  });
+  const jobicy = (jobTitle: string, jobGeo: string) => ({
+    id: jobTitle, url: 'https://jobicy.com/j', jobTitle, companyName: jobTitle, jobGeo, jobDescription: 'x', pubDate: new Date().toISOString(),
+  });
+  const asked: string[] = [];
+  vi.stubGlobal('fetch', async (url: string) => {
+    asked.push(String(url));
+    return Response.json({
+      jobs: String(url).includes('jobicy')
+        ? [jobicy('Data Engineer II', 'USA'), jobicy('Data Engineer III', 'Anywhere')]
+        : String(url).includes('page=1')
+          ? [h('Senior Data Engineer'), h('Data Engineer'), h('Office Assistant'), h('Data Engineer, Risk', { expiryDate: now - 1 })]
+          : [],
+    });
+  });
+  const res = await call('/api/search-jobs?q=data%20engineer&country=NG', { headers: { Cookie } });
+  const { jobs } = (await res.json()) as { jobs: { title: string; source: string }[] };
+  expect(jobs.map((j) => j.title).sort()).toEqual(['Data Engineer III', 'Senior Data Engineer']);
+  expect(asked.some((u) => u.includes('country=NG'))).toBe(true);
+  expect((await call('/api/search-jobs?q=x', { headers: { Cookie } })).status).toBe(400);
+});

@@ -24,8 +24,8 @@ export function UpgradeModal({ onClose }: { onClose: () => void }) {
         {[
           'Search live job boards from your resume',
           'See every role scored and ranked against you',
-          'Copy a full application packet, or open a ready-to-send email',
-          'Fill in application forms with one click',
+          'Get help tailoring your resume, letter and answers for each job',
+          'Fill in most of an application form with one click, then submit it yourself',
         ].map((f) => (
           <li key={f}>
             <Check size={15} /> {f}

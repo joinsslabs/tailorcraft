@@ -21,7 +21,7 @@ Open the address Vite prints. With `DEV_LOG_CODES=1`, sign-in codes appear in th
 
 People sign in with a one-time code sent to their email, so an address can only be used by someone who can read its inbox.
 
-Find & Apply (job search, application packets, form auto-fill) is the Pro feature. `isPro` in `worker/auth.ts` is the only place access is decided. An account is Pro if:
+Find & Apply (job search, apply assistant, form auto-fill) is the Pro feature. Jobs come from Himalayas and Jobicy; their terms require visible credit and unchanged apply links, so keep both. `isPro` in `worker/auth.ts` is the only place access is decided. An account is Pro if:
 
 - its email is listed in `PRO_EMAILS` in `wrangler.jsonc` (currently `raphael@joinsslabs.com`), or
 - it has a paid period running from a Paystack subscription.

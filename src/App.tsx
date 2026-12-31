@@ -26,6 +26,8 @@ import {
   UserCheck,
 } from 'lucide-react';
 import type {
+  ApplicantDetails,
+  Preparation,
   AISettings,
   ApplicationStatus,
   MasterBullet,
@@ -51,7 +53,7 @@ import { CoverLetterPreview } from './components/CoverLetterPreview';
 import { ResumeEditor } from './components/ResumeEditor';
 import { ATSXRayView } from './components/ATSXRayView';
 import { ApplicationKitView } from './components/ApplicationKitView';
-import { SimilarJobsModal } from './components/SimilarJobsModal';
+import { SimilarJobsModal, type FindState } from './components/SimilarJobsModal';
 import { LinkedInMakeoverModal } from './components/LinkedInMakeoverModal';
 import { AccountMenu } from './components/AccountMenu';
 import { Bookmarklet } from './components/Bookmarklet';
@@ -208,6 +210,12 @@ export default function App({ user, onSignOut }: AppProps) {
   const [masterBullets, setMasterBullets] = useState<MasterBullet[]>(() =>
     store.read('master', [], LEGACY.master)
   );
+
+  const [find, setFind] = useState<FindState | null>(null);
+  const [details, setDetails] = useState<ApplicantDetails>(() =>
+    store.read('details', { authorized: '', sponsorship: '', notice: '', salary: '' })
+  );
+  const [preps, setPreps] = useState<Preparation[]>(() => store.read('preps', []));
 
   const toastTimer = useRef<number>(undefined);
   const showToast = useCallback((msg: string) => {
@@ -1427,9 +1435,31 @@ export default function App({ user, onSignOut }: AppProps) {
       {showSimilarModal && user.pro && (
         <SimilarJobsModal
           resume={resume}
-          defaultQuery={splitJobTitle(analysis.jobTitle).role.split(',')[0] || resume.headline}
           excludedSkills={excludedSkills}
           accentColor={accentColor}
+          aiSettings={aiSettings}
+          sessions={savedSessions}
+          find={
+            find ?? {
+              query: splitJobTitle(analysis.jobTitle).role.split(',')[0] || resume.headline,
+              country: '',
+              jobs: null,
+            }
+          }
+          details={details}
+          preps={preps}
+          onFind={setFind}
+          onDetails={(next) => {
+            setDetails(next);
+            persist('details', next);
+          }}
+          onPreps={(update) =>
+            setPreps((prev) => {
+              const next = update(prev);
+              persist('preps', next);
+              return next;
+            })
+          }
           onClose={() => setShowSimilarModal(false)}
           onNotify={showToast}
           onLoadRole={(job: DiscoveredJob) => {
@@ -1439,7 +1469,7 @@ export default function App({ user, onSignOut }: AppProps) {
             setShowSimilarModal(false);
             showToast(`Loaded "${job.title}" into ApplySharp`);
           }}
-          onQueueApplication={(job: DiscoveredJob, markApplied: boolean) => {
+          onTrack={(job: DiscoveredJob, markApplied: boolean, tailored: ResumeData) => {
             // Opening, re-opening and marking a role applied all update the same entry.
             const existing = savedSessions.find((x) => x.jobUrl === job.url);
             if (!existing && savedSessions.length >= MAX_SESSIONS) {
@@ -1456,10 +1486,11 @@ export default function App({ user, onSignOut }: AppProps) {
                   jobUrl: job.url,
                   status: 'draft',
                   jobDescription: job.description,
-                  resume: structuredClone(resume),
+                  resume: tailored,
                   template,
                   accentColor,
                 }),
+                resume: tailored,
                 updatedAt: Date.now(),
               };
               if (markApplied) {
