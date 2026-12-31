@@ -51,3 +51,7 @@ Themes are listed in `src/lib/themes.ts`, with colours in `src/index.css` and ic
 Until step 2 and the Paystack secret are in place, the app says subscriptions aren't open yet. Until the Resend key is set, nobody can sign in.
 
 Refunds don't end access automatically: set the user's `pro_until` to `0` in D1.
+
+## Web addresses
+
+The app runs on Cloudflare at `sharpapply.joinsslabs.com`. `sharpapply.web.app` is a Firebase Hosting site that only forwards there. To publish the forwarding, run `npx firebase-tools deploy --only hosting --project <project-id>` in `firebase/`.
