@@ -16,9 +16,9 @@ const DATABASE = 'tailorcraftedcv';
 setGlobalOptions({ region: 'europe-west1', maxInstances: 10 });
 initializeApp();
 
-const resendKey = defineSecret('TAILORCRAFTEDCV_RESEND_API_KEY');
+const smtpPassword = defineSecret('TAILORCRAFTEDCV_SMTP_PASSWORD');
 const paystackKey = defineSecret('TAILORCRAFTEDCV_PAYSTACK_SECRET_KEY');
-const secrets = [resendKey, paystackKey];
+const secrets = [smtpPassword, paystackKey];
 const emulated = process.env.FUNCTIONS_EMULATOR === 'true';
 
 /** Firebase won't deploy with a secret missing, so one that isn't ready yet is saved as "unset". */
@@ -34,7 +34,9 @@ const getEnv = (): Env =>
     OWNER_EMAIL: process.env.OWNER_EMAIL ?? '',
     PAYSTACK_PLAN_CODE: process.env.PAYSTACK_PLAN_CODE ?? '',
     EMAIL_FROM: process.env.EMAIL_FROM ?? '',
-    RESEND_API_KEY: secret(resendKey.value()),
+    SMTP_HOST: process.env.SMTP_HOST ?? '',
+    SMTP_PORT: process.env.SMTP_PORT ?? '465',
+    SMTP_PASSWORD: secret(smtpPassword.value()),
     PAYSTACK_SECRET_KEY: secret(paystackKey.value()),
     LOG_EMAILS: emulated,
   });

@@ -22,10 +22,21 @@ const env: Env = {
   OWNER_EMAIL: 'raphael@joinsslabs.com',
   PAYSTACK_PLAN_CODE: PLAN,
   PAYSTACK_SECRET_KEY: 'sk_test',
-  RESEND_API_KEY: 're_test',
-  EMAIL_FROM: 'x@y.z',
+  SMTP_HOST: 'mail.test',
+  SMTP_PORT: '465',
+  SMTP_PASSWORD: 'test',
+  EMAIL_FROM: 'Test <x@y.z>',
 };
-let mail: string[] = [];
+let mail: (string | undefined)[] = [];
+let mailError: Error | null = null;
+vi.mock('nodemailer', () => ({
+  createTransport: () => ({
+    sendMail: async ({ text }: { text: string }) => {
+      if (mailError) throw mailError;
+      mail.push(text.match(/\d{8}/)?.[0]);
+    },
+  }),
+}));
 
 beforeAll(async () => {
   env.PAGE = await readFile('index.html', 'utf8');
@@ -34,10 +45,9 @@ afterAll(() => deleteApp(app));
 
 beforeEach(() => {
   mail = [];
-  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-    if (!String(url).startsWith('https://api.resend.com')) throw new Error(`unexpected fetch ${url}`);
-    mail.push(JSON.parse(String(init.body)).text.match(/\d{8}/)?.[0]);
-    return new Response('{}');
+  mailError = null;
+  vi.stubGlobal('fetch', async (url: string) => {
+    throw new Error(`unexpected fetch ${url}`);
   });
 });
 
@@ -233,12 +243,12 @@ test('sign-ins are logged with their location, and errors are logged', async () 
     location: 'Lagos, Nigeria',
   });
 
-  vi.stubGlobal('fetch', async () => new Response('no', { status: 422 }));
+  mailError = Object.assign(new Error('refused'), { code: 'EAUTH', responseCode: 535 });
   await post('/api/auth/request', { email: 'z@example.com' }, { 'Fastly-Client-IP': '8.8.4.4' });
   await post('/api/errors', { message: 'x is undefined', path: '/app' });
   const errors = await get<Log>('/api/admin/audit?kind=error', owner);
   expect(errors.entries[0].detail).toBe('Browser, /app: x is undefined');
-  expect(errors.entries[1].detail).toContain('email service error 422');
+  expect(errors.entries[1].detail).toContain('could not send the email (EAUTH)');
 });
 
 test('job search drops unrelated, expired and repeated listings, and respects country', async () => {
@@ -271,7 +281,7 @@ test('job search drops unrelated, expired and repeated listings, and respects co
 
 test('before email is set up, only the owner gets a code, and only through the server log', async () => {
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-  env.RESEND_API_KEY = undefined;
+  env.SMTP_PASSWORD = undefined;
   try {
     const from = { 'Fastly-Client-IP': '10.9.9.9' };
     expect((await post('/api/auth/request', { email: 'someone@example.com' }, from)).status).toBe(503);
@@ -286,7 +296,7 @@ test('before email is set up, only the owner gets a code, and only through the s
     const ok = await post('/api/auth/verify', { challenge, code });
     expect((await me(ok.headers.get('Set-Cookie')!.split(';')[0]))?.role).toBe('owner');
   } finally {
-    env.RESEND_API_KEY = 're_test';
+    env.SMTP_PASSWORD = 'test';
     log.mockRestore();
   }
 });

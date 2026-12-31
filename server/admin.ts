@@ -30,7 +30,7 @@ export async function overview(req: Request, env: Env): Promise<Response> {
     maintenance: settings.maintenance,
     admins: admins.docs.map((d) => ({ email: d.get('email'), invitedAt: d.get('created_at') })),
     counts: { accounts, subscribers, signIns, errors },
-    emailReady: Boolean(env.RESEND_API_KEY),
+    emailReady: Boolean(env.SMTP_PASSWORD),
     paymentsReady: Boolean(env.PAYSTACK_SECRET_KEY && env.PAYSTACK_PLAN_CODE),
   });
 }

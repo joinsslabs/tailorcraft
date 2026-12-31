@@ -10,7 +10,10 @@ export interface Env {
   OWNER_EMAIL: string;
   PAYSTACK_PLAN_CODE: string;
   EMAIL_FROM: string;
-  RESEND_API_KEY?: string;
+  /** The mail server that sends sign-in codes, and the password of the EMAIL_FROM mailbox. */
+  SMTP_HOST: string;
+  SMTP_PORT: string;
+  SMTP_PASSWORD?: string;
   PAYSTACK_SECRET_KEY?: string;
   /** Set only by the local emulator: prints emails to the terminal instead of sending them. */
   LOG_EMAILS?: boolean;

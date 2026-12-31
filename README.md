@@ -10,7 +10,7 @@ Tailor a resume, cover letter and LinkedIn profile to a job description. Every s
 ```bash
 npm install
 npm --prefix functions install
-printf 'TAILORCRAFTEDCV_RESEND_API_KEY=unset\nTAILORCRAFTEDCV_PAYSTACK_SECRET_KEY=unset\n' > functions/.secret.local
+printf 'TAILORCRAFTEDCV_SMTP_PASSWORD=unset\nTAILORCRAFTEDCV_PAYSTACK_SECRET_KEY=unset\n' > functions/.secret.local
 npm run dev
 ```
 
@@ -51,12 +51,12 @@ The script creates the database and the Hosting site, fills in placeholders for 
 
 Then:
 
-1. **Email:** verify your sending domain in [Resend](https://resend.com), then run `npx firebase-tools@16 functions:secrets:set TAILORCRAFTEDCV_RESEND_API_KEY --project <project-id>`. The sender is `EMAIL_FROM` in `functions/.env`.
-2. **Paystack:** create a plan, put its `PLN_...` code in `PAYSTACK_PLAN_CODE` in `functions/.env`, and set `TAILORCRAFTEDCV_PAYSTACK_SECRET_KEY` the same way. The site reads the price and billing interval from the plan.
+1. **Email:** sign-in codes are sent from the `EMAIL_FROM` mailbox in `functions/.env`, through its mail server (`SMTP_HOST`, currently Hostinger). Run `bash scripts/set-email.sh <project-id>` to check and save its password. Run it again whenever the password changes.
+2. **Paystack:** create a plan, put its `PLN_...` code in `PAYSTACK_PLAN_CODE` in `functions/.env`, and run `npx firebase-tools@16 functions:secrets:set TAILORCRAFTEDCV_PAYSTACK_SECRET_KEY --project <project-id>`. The site reads the price and billing interval from the plan.
 3. In the Paystack dashboard, set the webhook URL to `<SITE_URL>/api/billing/webhook`. Renewals and cancellations arrive there.
 4. Deploy again so the new values are used.
 
-Until Paystack is set up, the app says subscriptions aren't open yet. Until the Resend key is set, only `OWNER_EMAIL` can sign in: ask for a code on the site, then run `bash scripts/owner-code.sh <project-id>` to read it from the server log.
+Until Paystack is set up, the app says subscriptions aren't open yet. Until the mailbox password is set, only `OWNER_EMAIL` can sign in: ask for a code on the site, then run `bash scripts/owner-code.sh <project-id>` to read it from the server log.
 
 Refunds don't end access automatically: set the user's `pro_until` to `0` in Firestore.
 

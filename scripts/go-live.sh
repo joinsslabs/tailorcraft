@@ -50,7 +50,7 @@ const env = fs.readFileSync('functions/.env', 'utf8');
 fs.writeFileSync('functions/.env', env.replace(/^SITE_URL=https:\/\/[\w-]+\.web\.app$/m, `SITE_URL=https://${site}.web.app`));
 JS
 
-for key in TAILORCRAFTEDCV_RESEND_API_KEY TAILORCRAFTEDCV_PAYSTACK_SECRET_KEY; do
+for key in TAILORCRAFTEDCV_SMTP_PASSWORD TAILORCRAFTEDCV_PAYSTACK_SECRET_KEY; do
   # Adds a placeholder only when the key is certainly missing, so a real one is never replaced.
   if ! found=$(fb functions:secrets:get "$key" 2>&1); then
     if grep -qiE '404|not found|has not been used|is disabled|not enabled' <<< "$found"; then
