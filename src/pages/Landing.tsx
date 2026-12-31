@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { DeskTakenArt, Skyline, TowerArt } from '../components/CityArt';
-import { GapFinder } from '../components/GapFinder';
+import { GapGame } from '../components/GapGame';
 import { ApplyArt, ExportArt, ImproveArt } from '../components/LandingArt';
 import { MatchDemo } from '../components/MatchDemo';
 import { Logo } from '../components/Logo';
@@ -101,14 +101,17 @@ export function Landing({ user }: { user: User | null }) {
           <MatchDemo />
         </section>
 
-        <section className="how" id="how">
-          <article>
-            <div>
-              <h2>See the gaps in seconds</h2>
-              <p>Upload your resume and paste the job. Every skill the employer asks for is checked against what you’ve written, so you know what to fix before you apply.</p>
-            </div>
-            <GapFinder />
-          </article>
+        <section className="gap-band" id="how">
+          <GapGame
+            cta={
+              <Go to={appPath} className="btn btn-accent">
+                Check my resume
+              </Go>
+            }
+          />
+        </section>
+
+        <section className="how">
           <article>
             <div>
               <h2>Keep only what’s true</h2>

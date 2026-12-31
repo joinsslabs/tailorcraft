@@ -6,7 +6,7 @@ import { Person } from './Person';
 
 const INK = '#151b2e';
 
-export const Sheet = ({ x, y, w, h, r = 0 }: { x: number; y: number; w: number; h: number; r?: number }) => (
+const Sheet = ({ x, y, w, h, r = 0 }: { x: number; y: number; w: number; h: number; r?: number }) => (
   <g transform={r ? `rotate(${r} ${x + w / 2} ${y + h / 2})` : undefined}>
     <rect x={x + 6} y={y + 12} width={w} height={h} rx="10" className="drop" />
     <rect x={x} y={y} width={w} height={h} rx="10" fill="#fff" />
@@ -21,13 +21,13 @@ const Rows = ({ x, y, widths, gap = 14, h = 6 }: { x: number; y: number; widths:
   </>
 );
 
-export const T = ({ x, y, size = 18, bold, fill = INK, children }: { x: number; y: number; size?: number; bold?: boolean; fill?: string; children: string }) => (
+const T = ({ x, y, size = 18, bold, fill = INK, children }: { x: number; y: number; size?: number; bold?: boolean; fill?: string; children: string }) => (
   <text x={x} y={y} fontSize={size} fontWeight={bold ? 700 : 500} fill={fill}>
     {children}
   </text>
 );
 
-export const Photo = ({ x, y, r, who, id }: { x: number; y: number; r: number; who: number; id: string }) => (
+const Photo = ({ x, y, r, who, id }: { x: number; y: number; r: number; who: number; id: string }) => (
   <g transform={`translate(${x} ${y})`}>
     <clipPath id={id}>
       <circle r={r} />
@@ -39,16 +39,7 @@ export const Photo = ({ x, y, r, who, id }: { x: number; y: number; r: number; w
   </g>
 );
 
-export const Chip = ({ x, y, w, children, off, dim }: { x: number; y: number; w: number; children: string; off?: boolean; dim?: boolean }) => (
-  <g className={dim ? 'soft' : undefined}>
-    <rect x={x} y={y} width={w} height="36" rx="8" className={off ? 'chip-off' : 'chip'} />
-    <text x={x + 13} y={y + 24} fontSize="18" fontWeight="700" className={off ? 'chip-off-text' : 'chip-text'}>
-      {children}
-    </text>
-  </g>
-);
-
-export const Dots = () => (
+const Dots = () => (
   <g className="dots">
     {Array.from({ length: 96 }, (_, i) => (
       <circle key={i} cx={28 + (i % 12) * 54} cy={26 + Math.floor(i / 12) * 57} r="2" />
