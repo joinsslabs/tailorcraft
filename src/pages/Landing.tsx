@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { ApplyArt, CompareArt, ExportArt, HeroArt, ImproveArt } from '../components/LandingArt';
 import { MatchDemo } from '../components/MatchDemo';
 import { Logo } from '../components/Logo';
 import { fetchPlan, formatPlan, type Plan, type User } from '../lib/account';
@@ -89,38 +90,51 @@ export function Landing({ user }: { user: User | null }) {
               Check my resume
             </Go>
           </div>
+          <HeroArt />
+        </section>
+
+        <section className="try">
+          <h2>Try it. Would you accept this edit?</h2>
           <MatchDemo />
         </section>
 
         <section className="how" id="how">
-          <h2>From job post to ready-to-send</h2>
-          <div className="how-steps">
-            <article>
-              <h3>Compare</h3>
-              <p>
-                Upload a PDF or Word file and paste the job link or text. You see which required and
-                preferred keywords you already cover, and which you don’t.
-              </p>
-            </article>
-            <article>
-              <h3>Improve</h3>
-              <p>
-                Go through the suggestions with two keys: A to accept, R to reject. Each edit shows
-                the exact words that change, and you can undo it.
-              </p>
-            </article>
-            <article>
-              <h3>Apply</h3>
-              <p>
-                Check the one-page fit and the plain text an applicant system sees. Export to PDF or
-                Word with a cover letter in the same style.
-              </p>
-            </article>
+          <article>
+            <div>
+              <h2>See the gaps in seconds</h2>
+              <p>Upload a PDF or Word file and paste the job link or text. You see which keywords you already cover and which you don’t.</p>
+            </div>
+            <CompareArt />
+          </article>
+          <article>
+            <div>
+              <h2>Keep only what’s true</h2>
+              <p>Go through the suggestions with two keys. Each edit shows the exact words that change, and you can undo it.</p>
+            </div>
+            <ImproveArt />
+          </article>
+          <article>
+            <div>
+              <h2>Send it looking right</h2>
+              <p>Check the one-page fit and the plain text an applicant system sees. Export with a cover letter in the same style.</p>
+            </div>
+            <ExportArt />
+          </article>
+        </section>
+
+        <section className="find">
+          <div>
+            <h2>Pro finds the jobs, then helps you apply</h2>
+            <p>
+              Live remote jobs, ranked against your resume. Pick one and the apply assistant tailors
+              your resume, drafts your answers and fills in the form.
+            </p>
           </div>
+          <ApplyArt />
         </section>
 
         <section className="pricing" id="pricing">
-          <h2>A better resume is free. Pro finds the jobs.</h2>
+          <h2>A better resume is free</h2>
           <div className="plans">
             <article className="plan">
               <h3>Free</h3>
@@ -160,11 +174,20 @@ export function Landing({ user }: { user: User | null }) {
             ))}
           </div>
         </section>
+
+        <section className="last-call">
+          <h2>Got a job post open?</h2>
+          <Go to={appPath} className="btn btn-accent">
+            Check my resume
+          </Go>
+        </section>
       </main>
 
       <footer className="site-footer">
         <Logo size={28} />
-        <span>Made by Joinss Labs</span>
+        <p>
+          Made by Joinss Labs. The people, jobs and scores pictured are examples.
+        </p>
       </footer>
     </div>
   );
