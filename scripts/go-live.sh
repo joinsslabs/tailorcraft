@@ -2,7 +2,13 @@
 # Sets up a Firebase project for ApplySharp and deploys it. Safe to run again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-project="${1:?Usage: bash scripts/go-live.sh <firebase-project-id>}"
+project="${1:?Usage: bash scripts/go-live.sh <firebase-project-id> [web-address-name]}"
+# The second value picks the <name>.web.app address. Without it, the one already in firebase.json is used.
+site="${2:-$(node -p 'require("./firebase.json").hosting.site')}"
+if ! [[ "$site" =~ ^[a-z0-9][a-z0-9-]{4,28}[a-z0-9]$ ]]; then
+  echo "\"$site\" can't be a web address name. Use 6 to 30 lowercase letters, numbers or dashes." >&2
+  exit 1
+fi
 if [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]; then
   echo "This needs Node 22 or later. In Cloud Shell, run: nvm install 22" >&2
   exit 1
@@ -12,19 +18,33 @@ fb() { npx -y firebase-tools@16 "$@" --project "$project"; }
 echo "Checking access to $project…"
 fb hosting:sites:list > /dev/null
 
-echo "Installing and building…"
+echo "Installing…"
 npm ci --no-audit --no-fund
 npm --prefix functions ci --no-audit --no-fund
-npm run build
 
-if ! fb hosting:sites:get applysharp > /dev/null 2>&1; then
-  echo "Creating the applysharp.web.app site…"
-  fb hosting:sites:create applysharp
+if ! fb hosting:sites:get "$site" > /dev/null 2>&1; then
+  echo "Creating $site.web.app…"
+  if ! fb hosting:sites:create "$site"; then
+    echo "Could not create $site.web.app. If the name is taken, run this again with another one:" >&2
+    echo "  bash scripts/go-live.sh $project another-name" >&2
+    exit 1
+  fi
 fi
 if ! fb firestore:databases:get "(default)" > /dev/null 2>&1; then
   echo "Creating the database in Europe…"
   fb firestore:databases:create "(default)" --location eur3
 fi
+node - "$site" <<'JS'
+const fs = require('node:fs');
+const site = process.argv[2];
+const config = JSON.parse(fs.readFileSync('firebase.json', 'utf8'));
+config.hosting.site = site;
+fs.writeFileSync('firebase.json', JSON.stringify(config, null, 2) + '\n');
+// A custom domain that is already the main address stays the main address.
+const env = fs.readFileSync('functions/.env', 'utf8');
+fs.writeFileSync('functions/.env', env.replace(/^SITE_URL=https:\/\/[\w-]+\.web\.app$/m, `SITE_URL=https://${site}.web.app`));
+JS
+
 for key in RESEND_API_KEY PAYSTACK_SECRET_KEY; do
   # Adds a placeholder only when the key is certainly missing, so a real one is never replaced.
   if ! found=$(fb functions:secrets:get "$key" 2>&1); then
@@ -37,5 +57,6 @@ for key in RESEND_API_KEY PAYSTACK_SECRET_KEY; do
   fi
 done
 
+npm run build
 fb deploy
-echo "Done: https://applysharp.web.app"
+echo "Done: https://$site.web.app"

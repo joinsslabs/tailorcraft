@@ -17,7 +17,7 @@
     }
   ],
   "hosting": {
-    "site": "applysharp",
+    "site": "tailorresume",
     "public": "dist",
     "headers": [
       {
