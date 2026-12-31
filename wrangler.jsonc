@@ -18,7 +18,7 @@
     // Paystack plan that grants Pro (PLN_...). Price and interval are read from the plan.
     "PAYSTACK_PLAN_CODE": "",
     // Sender for sign-in codes; its domain must be verified in Resend.
-    "EMAIL_FROM": "ApplySharp <login@joinsslabs.com>"
+    "EMAIL_FROM": "ApplySharp <hello@joinsslabs.com>"
   },
   "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true }
