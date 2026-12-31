@@ -9,7 +9,7 @@ const resume = SAMPLE_PRESETS[0].resume;
 const details = { authorized: 'Yes', sponsorship: 'No', notice: '4 weeks', salary: '' } as const;
 const listing = (description: string): JobListing => ({
   id: '1', title: 'Engineer', company: 'Acme', location: 'Anywhere', url: 'https://x.test', description,
-  source: 'Himalayas', sourceUrl: '', salary: '', postedAt: 0, relevance: 1,
+  source: 'Himalayas', sourceUrl: '', salary: '', remote: true, postedAt: 0, relevance: 1,
 });
 
 test('job titles are matched on the role, not on seniority or stray words', () => {

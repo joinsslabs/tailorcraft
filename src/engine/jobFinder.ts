@@ -12,6 +12,7 @@ export interface JobListing {
   source: string;
   sourceUrl: string;
   salary: string;
+  remote: boolean;
   postedAt: number;
   relevance: number;
 }

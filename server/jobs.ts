@@ -1,4 +1,5 @@
 import { requirePro, requireUser } from './auth';
+import { EMPLOYERS, locationCovers } from './employers';
 import { HttpError, json, rateLimit, type Env } from './http';
 import { publicFetch } from './public-fetch';
 
@@ -103,7 +104,7 @@ async function fetchPage(start: URL): Promise<Response> {
 
 /** Recent job board answers, so popular searches don't ask the boards again and again. */
 const recent = new Map<string, { data: unknown; expires: number }>();
-const MAX_RECENT = 60;
+const MAX_RECENT = 200;
 
 async function getJson<T>(url: string, cacheSeconds = 0): Promise<T | null> {
   const hit = recent.get(url);
@@ -268,6 +269,7 @@ export interface Listing {
   source: string;
   sourceUrl: string;
   salary: string;
+  remote: boolean;
   postedAt: number;
   /** How well the job title matches the search, from 0 to 1. */
   relevance: number;
@@ -282,6 +284,8 @@ function titleWords(text: string): string[] {
     .replace(/\bfront[\s-]end\b/g, 'frontend')
     .replace(/\bback[\s-]end\b/g, 'backend')
     .replace(/\bfull[\s-]stack\b/g, 'fullstack')
+    .replace(/\bsre\b/g, 'site reliability engineer')
+    .replace(/\bswe\b/g, 'software engineer')
     .split(/[^\p{L}\p{N}+#]+/u)
     .filter((w) => w && !SENIORITY.has(w))
     .map((w) => (w.length > 4 && /[^s]s$/.test(w) ? w.slice(0, -1) : w))
@@ -297,7 +301,22 @@ export function titleRelevance(query: string, title: string): number {
   return wanted.filter((w) => found.has(w)).length / wanted.length;
 }
 
+/** For ordering: the searched words side by side beat the same words scattered through a title. */
+const titleFit = (query: string, title: string) =>
+  titleRelevance(query, title) * (` ${titleWords(title).join(' ')} `.includes(` ${titleWords(query).join(' ')} `) ? 1 : 0.75);
+
+/** The search without its seniority words, because the boards want every word to match. */
+export function broaden(query: string): string {
+  const words = query.split(/[\s,/|()]+/).filter((w) => w && !SENIORITY.has(w.toLowerCase().replace(/\.$/, '')));
+  return words.join(' ') || query;
+}
+
+const levelOf = (title: string) =>
+  /\b(junior|jr|entry|intern|graduate)\b/i.test(title) ? 0 : /\b(staff|principal|distinguished)\b/i.test(title) ? 3 : /\b(senior|sr|lead)\b/i.test(title) ? 2 : 1;
+
 const MIN_RELEVANCE = 0.6;
+const MAX_PER_EMPLOYER = 4;
+const MAX_FROM_EMPLOYERS = 30;
 const DAY = 24 * HOUR;
 
 function salaryText(min?: number | null, max?: number | null, currency?: string | null, period?: string | null) {
@@ -318,6 +337,74 @@ interface JobicyJob {
   salaryMin?: number; salaryMax?: number; salaryCurrency?: string; salaryPeriod?: string;
 }
 
+interface GreenhouseJob {
+  id: number; title: string; absolute_url: string; company_name?: string; first_published?: string; updated_at?: string;
+  location?: { name?: string };
+}
+interface Opening {
+  id: number; board: string; title: string; company: string; location: string; url: string; postedAt: number;
+}
+
+/** Every opening on the employers' boards, trimmed to what a search needs and shared by all searches for an hour. */
+let openings: { list: Promise<Opening[]>; expires: number } | null = null;
+
+function employerOpenings(): Promise<Opening[]> {
+  if (openings && openings.expires > Date.now()) return openings.list;
+  const list = Promise.all(
+    EMPLOYERS.map(async (board) => {
+      const data = await getJson<{ jobs?: GreenhouseJob[] }>(`https://boards-api.greenhouse.io/v1/boards/${board}/jobs`);
+      return (data?.jobs ?? [])
+        .filter((j) => j.id && j.absolute_url)
+        .map((j) => ({
+          id: j.id,
+          board,
+          title: j.title.trim(),
+          company: j.company_name?.replace(/\s+(job board|careers|jobs)$/i, '').trim() || board,
+          location: j.location?.name?.trim() || 'Not stated',
+          url: j.absolute_url,
+          postedAt: Date.parse(j.first_published || j.updated_at || '') || Date.now(),
+        }));
+    })
+  ).then((all) => {
+    const flat = all.flat();
+    if (!flat.length) openings = null; // Nothing answered, so ask again next time.
+    return flat;
+  });
+  openings = { list, expires: Date.now() + HOUR };
+  return list;
+}
+
+/** The openings that fit a search best, with their full adverts. */
+async function fromEmployers(q: string, country: string) {
+  const level = levelOf(q);
+  const each = new Map<string, number>();
+  const seen = new Set<string>();
+  const best = (await employerOpenings())
+    .map((j) => ({ ...j, relevance: titleRelevance(q, j.title) }))
+    .filter((j) => j.relevance >= MIN_RELEVANCE && (!country || locationCovers(j.location, country)))
+    .sort(
+      (a, b) =>
+        titleFit(q, b.title) - titleFit(q, a.title) ||
+        Math.abs(levelOf(a.title) - level) - Math.abs(levelOf(b.title) - level) ||
+        b.postedAt - a.postedAt
+    )
+    .filter((j) => {
+      const key = `${j.board}|${j.title.toLowerCase()}`;
+      const count = each.get(j.board) ?? 0;
+      if (seen.has(key) || count >= MAX_PER_EMPLOYER) return false;
+      seen.add(key);
+      each.set(j.board, count + 1);
+      return true;
+    })
+    .slice(0, MAX_FROM_EMPLOYERS);
+  return Promise.all(
+    best.map(async (j) => {
+      const full = await getJson<{ content?: string }>(`https://boards-api.greenhouse.io/v1/boards/${j.board}/jobs/${j.id}`, 3600);
+      return { ...j, content: full?.content ?? '' };
+    })
+  );
+}
+
 /** Jobicy names some places its own way, and lists regions we can't safely narrow to a country. */
 function jobicyCovers(geo: string, country: string): boolean {
   if (/anywhere|worldwide/i.test(geo)) return true;
@@ -327,8 +414,9 @@ function jobicyCovers(geo: string, country: string): boolean {
 }
 
 /**
- * Sources must allow use in a paid, signed-in app. Himalayas (terms, clause 113) and Jobicy (fair use) do,
- * provided the source is credited and Apply goes to their own link. Remotive and Arbeitnow don't.
+ * Sources must allow use in a paid, signed-in app. Greenhouse's board API is public, and Himalayas (terms, clause 113) and Jobicy (fair use) do,
+ * provided the source is credited and Apply goes to their own link. Remotive, Arbeitnow and
+ * Adzuna (without a commercial licence) don't.
  */
 export async function searchJobs(req: Request, env: Env): Promise<Response> {
   const user = await requirePro(req, env);
@@ -339,20 +427,26 @@ export async function searchJobs(req: Request, env: Env): Promise<Response> {
   if (q.length < 2) throw new HttpError(400, 'Enter a role to search for.');
   if (country && !/^[A-Z]{2}$/.test(country)) throw new HttpError(400, 'Choose a country from the list.');
 
-  const himalayas = (page: number) =>
+  const broad = broaden(q);
+  const himalayas = (page: number, words = broad) =>
     getJson<{ jobs?: HimalayasJob[] }>(
-      `https://himalayas.app/jobs/api/search?${new URLSearchParams({ q, page: String(page), ...(country && { country }) })}`,
+      `https://himalayas.app/jobs/api/search?${new URLSearchParams({ q: words, page: String(page), ...(country && { country }) })}`,
       1800
     );
-  const [first, second, jobicy] = await Promise.all([
-    himalayas(1),
-    himalayas(2),
+  const [[first, second], jobicy, employers] = await Promise.all([
+    // Himalayas limits how often it can be asked: the second page waits until the first is full,
+    // and a refused search is tried once more with the words as typed.
+    himalayas(1).then(async (broadPage) => {
+      const page = broadPage ?? (broad === q ? null : await himalayas(1, q));
+      return [page, (page?.jobs?.length ?? 0) >= 20 ? await himalayas(2) : null];
+    }),
     getJson<{ jobs?: JobicyJob[] }>(
-      `https://jobicy.com/api/v2/remote-jobs?${new URLSearchParams({ count: '50', tag: q.slice(0, 50) })}`,
+      `https://jobicy.com/api/v2/remote-jobs?${new URLSearchParams({ count: '50', tag: broad.slice(0, 50) })}`,
       1800
     ),
+    fromEmployers(q, country),
   ]);
-  if (!first && !jobicy) {
+  if (!first && !jobicy && !employers.length) {
     throw new HttpError(502, 'The job boards are not responding right now. Please try again shortly.');
   }
 
@@ -361,6 +455,23 @@ export async function searchJobs(req: Request, env: Env): Promise<Response> {
     `${title} — ${company}\n\n${stripHtml(html).slice(0, 8000)}`;
 
   const found: (Listing & { expiresAt: number })[] = [
+    ...employers
+      .filter((j) => j.content)
+      .map((j) => ({
+        id: `gh-${j.id}`,
+        title: j.title,
+        company: j.company,
+        location: j.location,
+        url: j.url,
+        description: describe(j.title, j.company, j.content),
+        source: `${j.company} careers`,
+        sourceUrl: j.url,
+        salary: '',
+        remote: /remote|home.based|distributed|anywhere|worldwide/i.test(j.location),
+        postedAt: j.postedAt,
+        relevance: titleFit(q, j.title),
+        expiresAt: Infinity,
+      })),
     ...[...(first?.jobs ?? []), ...(second?.jobs ?? [])].map((j) => ({
       id: j.guid,
       title: j.title,
@@ -375,8 +486,9 @@ export async function searchJobs(req: Request, env: Env): Promise<Response> {
       source: 'Himalayas',
       sourceUrl: 'https://himalayas.app',
       salary: salaryText(j.minSalary, j.maxSalary, j.currency, j.salaryPeriod),
+      remote: true,
       postedAt: j.pubDate * 1000,
-      relevance: titleRelevance(q, j.title),
+      relevance: titleFit(q, j.title),
       expiresAt: j.expiryDate ? j.expiryDate * 1000 : Infinity,
     })),
     ...(jobicy?.jobs ?? [])
@@ -391,15 +503,18 @@ export async function searchJobs(req: Request, env: Env): Promise<Response> {
         source: 'Jobicy',
         sourceUrl: 'https://jobicy.com',
         salary: salaryText(j.salaryMin, j.salaryMax, j.salaryCurrency, j.salaryPeriod),
+        remote: true,
         postedAt: Date.parse(j.pubDate),
-        relevance: titleRelevance(q, j.jobTitle),
+        relevance: titleFit(q, j.jobTitle),
         expiresAt: j.expiryDate ? Date.parse(j.expiryDate) : Infinity,
       })),
   ];
 
   const seen = new Set<string>();
   const jobs = found
-    .filter((j) => j.relevance >= MIN_RELEVANCE && j.expiresAt > now && now - j.postedAt < 60 * DAY)
+    .filter((j) => titleRelevance(q, j.title) >= MIN_RELEVANCE && j.expiresAt > now)
+    // An employer's own board only lists open roles, so just the other boards need an age limit.
+    .filter((j) => j.id.startsWith('gh-') || now - j.postedAt < 60 * DAY)
     .filter((j) => /^https:\/\//i.test(j.url))
     .sort((a, b) => b.relevance - a.relevance || b.postedAt - a.postedAt)
     .filter((j) => {
@@ -407,7 +522,7 @@ export async function searchJobs(req: Request, env: Env): Promise<Response> {
       const key = `${titleWords(j.title).join(' ')}|${j.company.toLowerCase()}`;
       return !seen.has(key) && seen.add(key);
     })
-    .slice(0, 30);
+    .slice(0, 60);
   return json({ jobs });
 }
 

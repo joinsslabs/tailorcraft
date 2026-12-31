@@ -6,7 +6,8 @@ import { purgeExpired } from '../server/auth';
 import { addInterval } from '../server/billing';
 import { hmacSha512, type Env } from '../server/http';
 import { handle } from '../server/index';
-import { assertPublicUrl, fromHtml, stripHtml } from '../server/jobs';
+import { locationCovers } from '../server/employers';
+import { assertPublicUrl, broaden, fromHtml, stripHtml } from '../server/jobs';
 import { isPublicAddress, publicFetch } from '../server/public-fetch';
 
 const ORIGIN = 'https://app.test';
@@ -264,6 +265,17 @@ test('job search drops unrelated, expired and repeated listings, and respects co
   const asked: string[] = [];
   vi.stubGlobal('fetch', async (url: string) => {
     asked.push(String(url));
+    if (/boards\/fastly\/jobs\/\d/.test(String(url))) return Response.json({ content: '&lt;p&gt;SQL&lt;/p&gt;' });
+    if (String(url).includes('greenhouse')) {
+      const g = (id: number, title: string, name: string) => ({
+        id, title, absolute_url: `https://www.fastly.com/${id}`, company_name: 'Fastly', location: { name }, first_published: '2020-01-01T00:00:00Z',
+      });
+      return Response.json({
+        jobs: String(url).includes('fastly')
+          ? [g(1, 'Staff Data Engineer', 'Lagos'), g(2, 'Data Engineer, Ads', 'Remote - US'), g(3, 'Recruiter', 'Lagos')]
+          : [],
+      });
+    }
     return Response.json({
       jobs: String(url).includes('jobicy')
         ? [jobicy('Data Engineer II', 'USA'), jobicy('Data Engineer III', 'Anywhere')]
@@ -272,9 +284,11 @@ test('job search drops unrelated, expired and repeated listings, and respects co
           : [],
     });
   });
-  const res = await call('/api/search-jobs?q=data%20engineer&country=NG', { headers: { Cookie } });
+  const res = await call('/api/search-jobs?q=Sr%20Data%20Engineer&country=NG', { headers: { Cookie } });
   const { jobs } = (await res.json()) as { jobs: { title: string; source: string }[] };
-  expect(jobs.map((j) => j.title).sort()).toEqual(['Data Engineer III', 'Senior Data Engineer']);
+  expect(jobs.map((j) => j.title).sort()).toEqual(['Data Engineer III', 'Senior Data Engineer', 'Staff Data Engineer']);
+  expect(jobs.find((j) => j.title.startsWith('Staff'))?.source).toBe('Fastly careers');
+  expect(asked.some((u) => u.includes('himalayas') && u.includes('q=Data+Engineer&'))).toBe(true);
   expect(asked.some((u) => u.includes('country=NG'))).toBe(true);
   expect((await call('/api/search-jobs?q=x', { headers: { Cookie } })).status).toBe(400);
 });
@@ -359,4 +373,16 @@ test('the audit log pages without gaps, and clean-up removes only expired record
   expect(await purgeExpired(env)).toBe(1);
   expect((await env.db.doc('rateLimits/new').get()).exists).toBe(true);
   expect(await get('/api/admin/overview', owner)).toMatchObject({ owner: true, counts: { signIns: expect.any(Number) } });
+});
+
+test('employer locations are matched to countries', () => {
+  for (const [place, country, yes] of [
+    ['Sydney', 'AU', true], ['Remote - US', 'US', true], ['Austin, TX', 'US', true], ['Toronto, ON, CA', 'US', false],
+    ['Toronto, ON, CA', 'CA', true], ['Vancouver, Washington, United States', 'CA', false], ['Santa Fe, New Mexico', 'MX', false],
+    ['New York City, NY; London, UK', 'GB', true], ['Home based - Worldwide', 'NG', true], ['Remote', 'AU', false], ['Indiana', 'IN', false],
+  ] as const) {
+    expect([place, country, locationCovers(place, country)]).toEqual([place, country, yes]);
+  }
+  expect(broaden('Sr Staff Site Reliability Engineer')).toBe('Site Reliability Engineer');
+  expect(broaden('Lead')).toBe('Lead');
 });

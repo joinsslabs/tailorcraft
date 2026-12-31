@@ -47,6 +47,7 @@ const MAX_PREPS = 20;
 function posted(at: number): string {
   const days = Math.floor((Date.now() - at) / 86_400_000);
   if (days < 1) return 'Posted today';
+  if (days > 365) return 'Listed over a year ago and still open';
   return days === 1 ? 'Posted yesterday' : `Posted ${days} days ago`;
 }
 
@@ -69,6 +70,10 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
 }) => {
   const [query, setQuery] = useState(find.query);
   const [country, setCountry] = useState(find.country);
+  const [place, setPlace] = useState<'any' | 'remote' | 'office'>('any');
+  const [days, setDays] = useState(0);
+  const [order, setOrder] = useState<'match' | 'newest'>('match');
+  const [now] = useState(() => Date.now());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [script, setScript] = useState<string | null>(null);
@@ -107,6 +112,10 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
 
   const prep = active && preps.find((p) => p.jobId === active.id);
   const { jobs } = find;
+  const visible = (jobs ?? [])
+    .filter((j) => place === 'any' || j.remote === (place === 'remote'))
+    .filter((j) => !days || now - j.postedAt <= days * 86_400_000);
+  if (order === 'newest') visible.sort((a, b) => b.postedAt - a.postedAt);
 
   return (
     <Modal label="Find and apply" className="modal-xl" onClose={onClose}>
@@ -182,18 +191,42 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
             </div>
           )}
 
+          {jobs && jobs.length > 0 && (
+            <div className="job-filters">
+              <strong role="status">
+                {visible.length} {visible.length === 1 ? 'job' : 'jobs'}
+              </strong>
+              <select className="select-sm" aria-label="Workplace" value={place} onChange={(e) => setPlace(e.target.value as typeof place)}>
+                <option value="any">Remote or office</option>
+                <option value="remote">Remote only</option>
+                <option value="office">Office or hybrid</option>
+              </select>
+              <select className="select-sm" aria-label="Date posted" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+                <option value={0}>Any date</option>
+                <option value={7}>Past week</option>
+                <option value={30}>Past month</option>
+              </select>
+              <select className="select-sm" aria-label="Order" value={order} onChange={(e) => setOrder(e.target.value as typeof order)}>
+                <option value="match">Best match first</option>
+                <option value="newest">Newest first</option>
+              </select>
+            </div>
+          )}
+
           <div className="discovered-list">
-            {!jobs?.length ? (
+            {!visible.length ? (
               <div className="empty-state" style={{ padding: '28px 16px' }}>
-                <h3>{jobs ? 'No matching roles right now' : 'Search live remote jobs'}</h3>
+                <h3>{jobs?.length ? 'No jobs fit these filters' : jobs ? 'No matching roles right now' : 'Search live jobs'}</h3>
                 <p>
-                  {jobs
+                  {jobs?.length
+                    ? 'Loosen a filter to see the rest.'
+                    : jobs
                     ? 'Try a shorter job title, or any country.'
                     : 'Results are scored against your resume. Pick one and the apply assistant helps you tailor, answer and fill in the form.'}
                 </p>
               </div>
             ) : (
-              jobs.map((job) => {
+              visible.map((job) => {
                 const status = statusOf(job);
                 return (
                   <article key={job.id} className="job-card">
@@ -247,7 +280,7 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
             )}
           </div>
           <p className="job-credit">
-            Jobs from{' '}
+            Jobs from employers’ own careers pages,{' '}
             <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">
               Himalayas
             </a>{' '}
