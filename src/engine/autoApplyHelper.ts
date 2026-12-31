@@ -65,7 +65,7 @@ export function generateGrabJobBookmarklet(): string {
     var out=(orig?'Original Job Link: '+orig+'\\n':'')+(title?title+'\\n\\n':'')+text.slice(0,8000);
     if(navigator.clipboard&&navigator.clipboard.writeText){
       navigator.clipboard.writeText(out).then(function(){
-        alert('TailorCraft: Copied job description'+(orig?' + original apply link':'')+' to clipboard! Paste it into TailorCraft.');
+        alert('ApplySharp: Copied job description'+(orig?' + original apply link':'')+' to clipboard! Paste it into ApplySharp.');
       });
     }else{
       prompt('Copy this job description:',out);

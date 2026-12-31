@@ -64,7 +64,7 @@ import { userStorage } from './lib/storage';
 import type { DiscoveredJob } from './engine/jobFinder';
 import { generateGrabJobBookmarklet } from './engine/autoApplyHelper';
 
-// Keys used before accounts existed.
+// Keys used before accounts existed, when the app was called TailorCraft.
 const LEGACY = {
   sessions: 'tailorcraft_sessions_v1',
   ai: 'tailorcraft_ai_settings_v1',
@@ -626,9 +626,9 @@ export default function App({ user, onSignOut }: AppProps) {
       {/* Top Navigation Bar */}
       <header className="topbar no-print">
         <div className="topbar-left">
-          <a className="brand" href="/" aria-label="TailorCraft home">
+          <a className="brand" href="/" aria-label="ApplySharp home">
             <LogoMark size={30} />
-            <span className="logo-word">TailorCraft</span>
+            <span className="logo-word">ApplySharp</span>
           </a>
 
           <div className="preset-bar">
@@ -804,7 +804,7 @@ export default function App({ user, onSignOut }: AppProps) {
                     setShowExportMenu(false);
                     saveBlob(
                       new Blob([JSON.stringify(resume, null, 2)], { type: 'application/json' }),
-                      'tailorcraft-resume.json'
+                      'applysharp-resume.json'
                     );
                   }}
                 >
@@ -1437,7 +1437,7 @@ export default function App({ user, onSignOut }: AppProps) {
             setJobDescription(job.description);
             resetQueue();
             setShowSimilarModal(false);
-            showToast(`Loaded "${job.title}" into TailorCraft`);
+            showToast(`Loaded "${job.title}" into ApplySharp`);
           }}
           onQueueApplication={(job: DiscoveredJob, markApplied: boolean) => {
             // Opening, re-opening and marking a role applied all update the same entry.

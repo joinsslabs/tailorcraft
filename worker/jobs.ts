@@ -89,7 +89,7 @@ async function fetchPage(start: URL): Promise<Response> {
       redirect: 'manual',
       signal,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (compatible; TailorCraft job importer)',
+        'User-Agent': 'Mozilla/5.0 (compatible; ApplySharp job importer)',
         Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
         'Accept-Language': 'en',
       },
@@ -342,7 +342,7 @@ else if(/full.?name|\\bname\\b/.test(h)&&!/company|user|employer|school/.test(h)
 else if(/\\bcity\\b|\\blocation\\b/.test(h))set(el,d.location);
 else if(el.tagName==='TEXTAREA'&&/cover|letter/.test(h))set(el,d.coverLetter);
 });
-alert('TailorCraft filled '+filled+' field(s). Check every answer and attach your resume before you submit.');
+alert('ApplySharp filled '+filled+' field(s). Check every answer and attach your resume before you submit.');
 })();`;
 
 export async function autofillScript(req: Request, env: Env): Promise<Response> {

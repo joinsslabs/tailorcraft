@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { FittingDemo } from '../components/FittingDemo';
+import { MatchDemo } from '../components/MatchDemo';
 import { Logo } from '../components/Logo';
 import { fetchPlan, formatPlan, type Plan, type User } from '../lib/account';
 import { navigate } from '../lib/router';
@@ -80,37 +80,37 @@ export function Landing({ user }: { user: User | null }) {
       <main>
         <section className="hero">
           <div className="hero-copy">
-            <h1>Cut your resume to fit the job.</h1>
+            <h1>Send a sharper application.</h1>
             <p>
-              Paste a job description. TailorCraft measures your resume against it and suggests the
+              Paste a job description. ApplySharp shows how well your resume matches and suggests
               edits, one at a time. You keep only what’s true.
             </p>
-            <Go to={appPath} className="btn btn-thread">
-              Tailor my resume
+            <Go to={appPath} className="btn btn-accent">
+              Check my resume
             </Go>
           </div>
-          <FittingDemo />
+          <MatchDemo />
         </section>
 
         <section className="how" id="how">
-          <h2>One resume in, a better-fitting one out</h2>
+          <h2>From job post to ready-to-send</h2>
           <div className="how-steps">
             <article>
-              <h3>Measure</h3>
+              <h3>Compare</h3>
               <p>
                 Upload a PDF or Word file and paste the job link or text. You see which required and
                 preferred keywords you already cover, and which you don’t.
               </p>
             </article>
             <article>
-              <h3>Alter</h3>
+              <h3>Improve</h3>
               <p>
                 Go through the suggestions with two keys: A to accept, R to reject. Each edit shows
                 the exact words that change, and you can undo it.
               </p>
             </article>
             <article>
-              <h3>Finish</h3>
+              <h3>Apply</h3>
               <p>
                 Check the one-page fit and the plain text an applicant system sees. Export to PDF or
                 Word with a cover letter in the same style.
@@ -120,7 +120,7 @@ export function Landing({ user }: { user: User | null }) {
         </section>
 
         <section className="pricing" id="pricing">
-          <h2>Tailoring is free. Pro finds the jobs.</h2>
+          <h2>A better resume is free. Pro finds the jobs.</h2>
           <div className="plans">
             <article className="plan">
               <h3>Free</h3>
@@ -142,7 +142,7 @@ export function Landing({ user }: { user: User | null }) {
                   <li key={f}>{f}</li>
                 ))}
               </ul>
-              <Go to={user ? '/app' : '/signin'} className="btn btn-thread">
+              <Go to={user ? '/app' : '/signin'} className="btn btn-accent">
                 {user?.pro ? 'Open app' : 'Get Pro'}
               </Go>
             </article>

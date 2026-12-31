@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "tailorcraft",
+  "name": "applysharp",
   "main": "worker/index.ts",
   "compatibility_date": "2026-10-01",
   // Outbound fetches of user-supplied job links may only reach the public internet.
@@ -11,14 +11,14 @@
     "run_worker_first": ["/api/*"]
   },
   // No database_id: wrangler creates and links the database on first deploy.
-  "d1_databases": [{ "binding": "DB", "database_name": "tailorcraft", "migrations_dir": "migrations" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "applysharp", "migrations_dir": "migrations" }],
   "vars": {
     // Comma-separated accounts that have Pro without subscribing.
     "PRO_EMAILS": "raphael@joinsslabs.com",
     // Paystack plan that grants Pro (PLN_...). Price and interval are read from the plan.
     "PAYSTACK_PLAN_CODE": "",
     // Sender for sign-in codes; its domain must be verified in Resend.
-    "EMAIL_FROM": "TailorCraft <login@joinsslabs.com>"
+    "EMAIL_FROM": "ApplySharp <login@joinsslabs.com>"
   },
   "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true }

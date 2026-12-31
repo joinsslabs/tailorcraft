@@ -193,7 +193,7 @@ ${kit.recruiterMessage}`;
           <div className="apply-profile-note">
             <ShieldCheck size={14} />
             <span>
-              Drag <strong>TailorCraft Auto-Fill</strong> to your bookmarks bar, then click it on an
+              Drag <strong>ApplySharp Auto-Fill</strong> to your bookmarks bar, then click it on an
               application form to fill in these details. You always review and submit it yourself.
             </span>
           </div>
@@ -227,7 +227,7 @@ ${kit.recruiterMessage}`;
                 }
               >
                 <Wand2 size={13} />
-                <span>TailorCraft Auto-Fill</span>
+                <span>ApplySharp Auto-Fill</span>
               </Bookmarklet>
             )}
           </div>
@@ -311,7 +311,7 @@ ${kit.recruiterMessage}`;
                         type="button"
                         className="btn-secondary-sm"
                         onClick={() => onLoadRole(job)}
-                        title="Load this JD into TailorCraft"
+                        title="Load this JD into ApplySharp"
                       >
                         Tailor
                       </button>

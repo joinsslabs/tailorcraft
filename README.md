@@ -1,4 +1,4 @@
-# TailorCraft
+# ApplySharp
 
 Tailor a resume, cover letter and LinkedIn profile to a job description. Every suggested edit is shown as a diff that you accept, edit or reject.
 

@@ -48,7 +48,7 @@ function apply(resume: ResumeData, s: TailorSuggestion): ResumeData {
 }
 
 /** The hero demo runs the product's own scoring engine on a small sample. */
-export function FittingDemo() {
+export function MatchDemo() {
   const [resume, setResume] = useState(RESUME);
   const [declined, setDeclined] = useState<string[]>([]);
   const analysis = useMemo(
@@ -62,9 +62,9 @@ export function FittingDemo() {
   const score = analysis.atsScore;
 
   return (
-    <div className="fitting">
-      <div className="fitting-sheets">
-        <div className="fitting-job">
+    <div className="demo">
+      <div className="demo-sheets">
+        <div className="demo-job">
           <h2>The job asks for</h2>
           <ul>
             {[...analysis.keywords]
@@ -77,7 +77,7 @@ export function FittingDemo() {
               ))}
           </ul>
         </div>
-        <div className="fitting-edit" aria-live="polite">
+        <div className="demo-edit" aria-live="polite">
           {current ? (
             <>
               <h2>{current.type === 'add_skill' ? 'Add to skills' : 'Suggested edit'}</h2>
@@ -89,7 +89,7 @@ export function FittingDemo() {
               ) : (
                 <DiffView before={current.beforeText ?? ''} after={current.afterText} />
               )}
-              <div className="fitting-actions">
+              <div className="demo-actions">
                 <button
                   type="button"
                   className="btn btn-primary"
@@ -108,13 +108,13 @@ export function FittingDemo() {
             </>
           ) : (
             <>
-              <h2>Fitted</h2>
+              <h2>Ready to send</h2>
               <p>
                 {declined.length
                   ? `You left out ${declined.join(' and ')}. An honest ${score}% beats a claim you can’t back up.`
                   : 'Every edit was your call, and each one is on the page.'}
               </p>
-              <div className="fitting-actions">
+              <div className="demo-actions">
                 <button
                   type="button"
                   className="btn btn-quiet"
@@ -130,24 +130,19 @@ export function FittingDemo() {
           )}
         </div>
       </div>
-      <Tape score={score} />
+      <MatchBar score={score} />
     </div>
   );
 }
 
-function Tape({ score }: { score: number }) {
+function MatchBar({ score }: { score: number }) {
   return (
-    <div className="tape" role="img" aria-label={`Keyword match ${score} percent`}>
-      <div className="tape-scale" aria-hidden="true">
-        {Array.from({ length: 11 }, (_, i) => (
-          <span key={i} style={{ left: `${i * 10}%` }}>
-            {i * 10}
-          </span>
-        ))}
-        <div className="tape-pin" style={{ left: `${score}%` }}>
-          <b>{score}%</b>
-        </div>
+    <div className="match-bar" role="img" aria-label={`Keyword match ${score} percent`}>
+      <span>Match with this job</span>
+      <div className="match-track">
+        <div style={{ width: `${score}%` }} />
       </div>
+      <b>{score}%</b>
     </div>
   );
 }

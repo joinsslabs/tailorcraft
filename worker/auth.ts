@@ -91,8 +91,8 @@ async function sendCode(env: Env, email: string, code: string) {
     body: JSON.stringify({
       from: env.EMAIL_FROM,
       to: [email],
-      subject: `${code} is your TailorCraft sign-in code`,
-      text: `Your TailorCraft sign-in code is ${code}\n\nIt expires in 10 minutes. If you didn't ask for it, you can ignore this email. Never share this code with anyone.`,
+      subject: `${code} is your ApplySharp sign-in code`,
+      text: `Your ApplySharp sign-in code is ${code}\n\nIt expires in 10 minutes. If you didn't ask for it, you can ignore this email. Never share this code with anyone.`,
     }),
   });
   if (!res.ok) {
