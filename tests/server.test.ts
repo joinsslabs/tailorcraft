@@ -164,14 +164,14 @@ test('escaped HTML and JSON-LD postings become clean text', () => {
 
 test('only the admin can change the site theme, and everyone gets it', async () => {
   const theme = async () => ((await (await call('/api/me')).json()) as { theme: string }).theme;
-  expect(await theme()).toBe('royal');
+  expect(await theme()).toBe('night');
   const visitor = await signIn('visitor@example.com');
   expect((await post('/api/admin/theme', { theme: 'plum' })).status).toBe(401);
   expect((await post('/api/admin/theme', { theme: 'plum' }, { Cookie: visitor })).status).toBe(403);
   // Paying for Pro does not make someone an admin.
   await hook('charge.success', charge('visitor@example.com', { reference: 'theme-ref' }));
   expect((await post('/api/admin/theme', { theme: 'plum' }, { Cookie: visitor })).status).toBe(403);
-  expect(await theme()).toBe('royal');
+  expect(await theme()).toBe('night');
   const admin = await signIn('raphael@joinsslabs.com');
   expect((await post('/api/admin/theme', { theme: '"><script>' }, { Cookie: admin })).status).toBe(400);
   expect((await post('/api/admin/theme', { theme: 'plum' }, { Cookie: admin })).status).toBe(200);
@@ -274,7 +274,7 @@ test('pages carry the chosen theme and stay on the main address', async () => {
   expect(html).toContain('<html data-theme="plum" lang="en">');
   expect(html).toContain('href="/icons/plum.svg"');
   expect(html).toContain('href="/icons/plum.png"');
-  expect(html).not.toContain('content="#1d3fbb"');
+  expect(html).not.toContain('content="#17153b"');
   expect((await call('/assets/gone.js')).status).toBe(404);
   const other = await handle(new Request('https://old.test/app?x=1'), env);
   expect([other.status, other.headers.get('Location')]).toEqual([302, `${ORIGIN}/app?x=1`]);

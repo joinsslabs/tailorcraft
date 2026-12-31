@@ -1,5 +1,6 @@
 /** Shared by the site and the worker. Colours live in index.css under [data-theme]; icons in public/icons. */
 export const THEMES = [
+  { id: 'night', name: 'Night and yellow', brand: '#17153b', accent: '#ffd34d' },
   { id: 'royal', name: 'Royal blue and lime', brand: '#1d3fbb', accent: '#c9f24b' },
   { id: 'green', name: 'Green and yellow', brand: '#0f3b31', accent: '#f6be1a' },
   { id: 'navy', name: 'Navy and coral', brand: '#14213d', accent: '#ff7a59' },

@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { ApplyArt, CompareArt, ExportArt, HeroArt, ImproveArt } from '../components/LandingArt';
+import { DeskTakenArt, Skyline, TowerArt } from '../components/CityArt';
+import { ApplyArt, CompareArt, ExportArt, ImproveArt } from '../components/LandingArt';
 import { MatchDemo } from '../components/MatchDemo';
 import { Logo } from '../components/Logo';
 import { fetchPlan, formatPlan, type Plan, type User } from '../lib/account';
@@ -80,8 +81,9 @@ export function Landing({ user }: { user: User | null }) {
 
       <main>
         <section className="hero">
+          <Skyline />
           <div className="hero-copy">
-            <h1>Send a stronger application.</h1>
+            <h1>There’s a desk waiting for you.</h1>
             <p>
               Paste a job description. TailorCraftedCV shows how well your resume matches and suggests
               edits, one at a time. You keep only what’s true.
@@ -90,7 +92,7 @@ export function Landing({ user }: { user: User | null }) {
               Check my resume
             </Go>
           </div>
-          <HeroArt />
+          <TowerArt />
         </section>
 
         <section className="try">
@@ -176,10 +178,14 @@ export function Landing({ user }: { user: User | null }) {
         </section>
 
         <section className="last-call">
-          <h2>Got a job post open?</h2>
-          <Go to={appPath} className="btn btn-accent">
-            Check my resume
-          </Go>
+          <Skyline />
+          <div>
+            <h2>Got a job post open?</h2>
+            <Go to={appPath} className="btn btn-accent">
+              Check my resume
+            </Go>
+          </div>
+          <DeskTakenArt />
         </section>
       </main>
 

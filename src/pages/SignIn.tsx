@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Skyline } from '../components/CityArt';
 import { Logo } from '../components/Logo';
 import type { User } from '../lib/account';
 import { api, ApiError } from '../lib/api';
@@ -36,6 +37,7 @@ export function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
 
   return (
     <div className="signin">
+      <Skyline />
       <a
         href="/"
         className="signin-brand"

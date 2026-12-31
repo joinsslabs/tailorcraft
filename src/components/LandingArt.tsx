@@ -1,4 +1,4 @@
-import { Check, FileText, Mail } from 'lucide-react';
+import { FileText, Mail } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 /** Pictures on the landing page. The people, jobs and scores in them are made up. */
@@ -10,58 +10,12 @@ function Art({ label, className, children }: { label: string; className: string;
   );
 }
 
-function Ring({ percent }: { percent: number }) {
-  return (
-    <svg className="art-ring" viewBox="0 0 400 400">
-      <circle cx="200" cy="200" r="168" pathLength="100" />
-      <circle cx="200" cy="200" r="168" pathLength="100" strokeDasharray={`${percent} 100`} />
-    </svg>
-  );
-}
-
 const Lines = ({ widths }: { widths: number[] }) => (
   <>
     {widths.map((w, i) => (
       <i key={i} className="art-line" style={{ width: `${w}%` }} />
     ))}
   </>
-);
-
-export const HeroArt = () => (
-  <Art className="art-hero" label="Example: a resume with matching skills highlighted, scoring 82% against a data analyst job">
-    <Ring percent={82} />
-    <div className="art-sheet art-resume">
-      <strong>Amara Bello</strong>
-      <span>Data Analyst, Lagos</span>
-      <h4>Experience</h4>
-      <p>
-        Built <mark>SQL</mark> reports that cut month-end close from five days to two.
-      </p>
-      <p>
-        Ran weekly <mark>stakeholder</mark> reviews with finance and sales.
-      </p>
-      <Lines widths={[94, 72]} />
-      <h4>Skills</h4>
-      <p>
-        <mark>Power BI</mark>, <mark>Excel</mark>, Python, <mark>forecasting</mark>
-      </p>
-      <Lines widths={[88, 96, 60]} />
-    </div>
-    <div className="art-sheet art-job">
-      <strong>Senior Data Analyst</strong>
-      <ul>
-        {['SQL', 'Power BI', 'Forecasting'].map((s) => (
-          <li key={s}>
-            <Check size={15} strokeWidth={3.5} /> {s}
-          </li>
-        ))}
-        <li className="off">Snowflake</li>
-      </ul>
-    </div>
-    <div className="art-score">
-      82<small>%</small>
-    </div>
-  </Art>
 );
 
 export const CompareArt = () => (
