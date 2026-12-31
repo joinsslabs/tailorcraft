@@ -56,7 +56,7 @@ Then:
 3. In the Paystack dashboard, set the webhook URL to `<SITE_URL>/api/billing/webhook`. Renewals and cancellations arrive there.
 4. Deploy again so the new values are used.
 
-Until Paystack is set up, the app says subscriptions aren't open yet. Until the Resend key is set, nobody can sign in.
+Until Paystack is set up, the app says subscriptions aren't open yet. Until the Resend key is set, only `OWNER_EMAIL` can sign in: ask for a code on the site, then run `bash scripts/owner-code.sh <project-id>` to read it from the server log.
 
 Refunds don't end access automatically: set the user's `pro_until` to `0` in Firestore.
 

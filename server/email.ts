@@ -6,6 +6,11 @@ export async function sendEmail(env: Env, to: string, subject: string, text: str
       console.log(`[dev] email to ${to}: ${subject}`);
       return;
     }
+    // Lets the owner in before email works. Only people who can open the Firebase project can read its log.
+    if (to === env.OWNER_EMAIL.trim().toLowerCase()) {
+      console.log(`[owner sign-in] ${subject}`);
+      return;
+    }
     throw new HttpError(503, 'Email is not set up yet. Please try again later.');
   }
   const res = await fetch('https://api.resend.com/emails', {

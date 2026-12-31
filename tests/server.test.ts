@@ -269,6 +269,28 @@ test('job search drops unrelated, expired and repeated listings, and respects co
   expect((await call('/api/search-jobs?q=x', { headers: { Cookie } })).status).toBe(400);
 });
 
+test('before email is set up, only the owner gets a code, and only through the server log', async () => {
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  env.RESEND_API_KEY = undefined;
+  try {
+    const from = { 'Fastly-Client-IP': '10.9.9.9' };
+    expect((await post('/api/auth/request', { email: 'someone@example.com' }, from)).status).toBe(503);
+    expect(log).not.toHaveBeenCalled();
+    const res = await post('/api/auth/request', { email: 'Raphael@joinsslabs.com' }, from);
+    const body = await res.text();
+    const code = String(log.mock.calls[0][0]).match(/^\[owner sign-in\] (\d{8}) /)![1];
+    expect(body).not.toContain(code);
+    const { challenge } = JSON.parse(body) as { challenge: string };
+    const wrong = code === '00000000' ? '00000001' : '00000000';
+    expect((await post('/api/auth/verify', { challenge, code: wrong })).status).toBe(400);
+    const ok = await post('/api/auth/verify', { challenge, code });
+    expect((await me(ok.headers.get('Set-Cookie')!.split(';')[0]))?.role).toBe('owner');
+  } finally {
+    env.RESEND_API_KEY = 're_test';
+    log.mockRestore();
+  }
+});
+
 test('pages carry the chosen theme and stay on the main address', async () => {
   const html = await (await call('/app')).text();
   expect(html).toContain('<html data-theme="plum" lang="en">');
