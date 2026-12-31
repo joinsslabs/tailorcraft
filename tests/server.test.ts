@@ -7,7 +7,7 @@ import { addInterval } from '../server/billing';
 import { hmacSha512, type Env } from '../server/http';
 import { handle } from '../server/index';
 import { locationCovers } from '../server/employers';
-import { assertPublicUrl, broaden, fromHtml, stripHtml } from '../server/jobs';
+import { assertPublicUrl, broaden, fromHtml, nhsAdvert, stripHtml } from '../server/jobs';
 import { isPublicAddress, publicFetch } from '../server/public-fetch';
 
 const ORIGIN = 'https://app.test';
@@ -391,4 +391,11 @@ test('employer locations are matched to countries', () => {
   }
   expect(broaden('Sr Staff Site Reliability Engineer')).toBe('Site Reliability Engineer');
   expect(broaden('Lead')).toBe('Lead');
+});
+
+test('NHS adverts lose their repeats and legal notices', () => {
+  const part = 'Repair faults on electrical systems across the hospital.';
+  expect(nhsAdvert(`Job Advert\n\nJob summary\n\n${part}\n\n${part}\n\nEssential\n\nCertificate of Sponsorship\n\nVisas`)).toBe(
+    `Job summary\n\n${part}\n\nEssential`
+  );
 });

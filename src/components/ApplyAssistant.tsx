@@ -108,7 +108,7 @@ export function ApplyAssistant({
   return (
     <div className="assistant">
       <button type="button" className="link-button assistant-back" onClick={onBack}>
-        <ArrowLeft size={15} /> All results
+        <ArrowLeft size={15} /> All jobs
       </button>
       <h4>{job.title}</h4>
       <p className="assistant-meta">

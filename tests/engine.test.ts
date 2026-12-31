@@ -227,3 +227,33 @@ test('having one of two alternatives is enough', () => {
   expect(a.keywords.find((k) => k.term === 'SAP')?.importance).toBe('bonus');
   expect(a.keywords.find((k) => k.term === 'Payroll')?.importance).toBe('required');
 });
+
+test('legal notices, perks and the employer\u2019s own name are not skills', () => {
+  const found = terms(`Maintenance Electrician — Greater Manchester Mental Health Trust
+
+Main duties of the job
+Repair of faults on fire detection and CCTV. You must react quickly and will excel in a team.
+
+Staff benefits
+- Excellent pension
+- Travel Loans and Private Health
+
+Person Specification
+Essential
+- Ability to read electrical drawings and schematics
+- Uniform provided
+- Frequent standing
+
+Additional information
+Rehabilitation of Offenders Act. Employer details: Prestwich Hospital, Payroll team.`);
+  expect(found.sort()).toEqual(['CCTV', 'Fire Alarm Systems', 'Technical Drawings']);
+});
+
+test('people outside tech get the skills their adverts really ask for', () => {
+  expect(terms('Demi Chef — Novotel\nMaintain food safety and hygiene standards, monitor food cost control and minimise wastage in our Birdie Bar.').sort()).toEqual(
+    ['Cost Control', 'Food Hygiene', 'Food Safety', 'Waste Control']
+  );
+  expect(terms('Security Officer — CUH\nRegular patrols, conflict management and physical intervention.').sort()).toEqual(
+    ['Conflict Management', 'Patrols', 'Physical Intervention']
+  );
+});

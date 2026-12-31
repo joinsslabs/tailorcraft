@@ -398,7 +398,7 @@ async function smartOpenings(words: string, country: string): Promise<Opening[]>
         employer,
         title: j.name.trim(),
         company: j.company?.name || employer,
-        location: j.location?.fullLocation || j.location?.city || 'Not stated',
+        location: (j.location?.fullLocation || j.location?.city || 'Not stated').replace(/(?:\s*,)+\s*/g, ', '),
         url: `https://jobs.smartrecruiters.com/${employer}/${j.id}`,
         postedAt: Date.parse(j.releasedDate || '') || Date.now(),
         remote: Boolean(j.location?.remote),
@@ -413,6 +413,18 @@ async function smartOpenings(words: string, country: string): Promise<Opening[]>
     })
   );
   return all.flat();
+}
+
+/** NHS adverts print most sections twice, between a contents list and pages of legal notices. */
+export function nhsAdvert(text: string): string {
+  const start = text.search(/^Job summary\s*$/m);
+  const body = (start < 0 ? text : text.slice(start)).split(/^(?:Disclosure and Barring Service Check|Certificate of Sponsorship|Employer details)\s*$/m)[0];
+  const seen = new Set<string>();
+  return body
+    .split(/\n{2,}/)
+    .filter((part) => part.trim().length < 25 || (!seen.has(part) && seen.add(part)))
+    .join('\n\n')
+    .trim();
 }
 
 /** NHS Jobs publishes this feed for showing its vacancies on other sites. It shortens each advert, so the page is read too. */
@@ -451,7 +463,7 @@ async function nhsJobs(q: string, words: string): Promise<(Listing & { expiresAt
   return Promise.all(
     best.map(async (j) => {
       const page = await fetchPage(new URL(j.url)).then((res) => (res.ok ? readCapped(res) : ''), () => '');
-      const text = (page && fromHtml(page)?.description) || j.description;
+      const text = nhsAdvert((page && fromHtml(page)?.description) || '') || j.description;
       return { ...j, description: `${j.title} — ${j.company}\n\n${text}`.slice(0, 9000) };
     })
   );

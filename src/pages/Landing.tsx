@@ -19,8 +19,9 @@ const FREE = [
 ];
 const PRO = [
   'Everything in Free',
-  'Search live job boards from your resume',
-  'Every result scored and ranked against you',
+  'Live jobs from about 150 employers’ careers pages and three job boards',
+  'Every advert scored, with your skills and gaps marked in it',
+  'Save jobs and pick up any application later',
   'Apply assistant that tailors your resume, letter and answers',
   'Auto-fill button for application forms',
 ];
@@ -94,11 +95,15 @@ export function Landing({ user }: { user: User | null }) {
           <div>
             <h2>Pro finds the jobs, then helps you apply</h2>
             <p>
-              Live remote jobs, ranked against your resume. Pick one and the apply assistant tailors
-              your resume, drafts your answers and fills in the form.
+              Live jobs in every field, ranked against your resume. Pick one and the apply assistant
+              tailors your resume, drafts your answers and fills in the form.
             </p>
           </div>
           <ApplyArt />
+          <p className="find-where">
+            Searches the careers pages of about 150 employers, including Accor, H&amp;M, AECOM, Bosch and Stripe, plus
+            NHS Jobs, Himalayas and Jobicy.
+          </p>
         </section>
 
         <section className="pricing" id="pricing">

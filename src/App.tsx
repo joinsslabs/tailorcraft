@@ -62,7 +62,7 @@ import { UpgradeModal } from './components/UpgradeModal';
 import type { User } from './lib/account';
 import { api } from './lib/api';
 import { userStorage } from './lib/storage';
-import type { DiscoveredJob } from './engine/jobFinder';
+import { countryOf, type DiscoveredJob, type JobListing } from './engine/jobFinder';
 import { generateGrabJobBookmarklet } from './engine/autoApplyHelper';
 
 // Keys used before accounts existed, when the app was called TailorCraft.
@@ -218,6 +218,7 @@ export default function App({ user, onSignOut }: AppProps) {
     store.read('details', { authorized: '', sponsorship: '', notice: '', salary: '' })
   );
   const [preps, setPreps] = useState<Preparation[]>(() => store.read('preps', []));
+  const [keptJobs, setKeptJobs] = useState<JobListing[]>(() => store.read('keptJobs', []));
 
   const toastTimer = useRef<number>(undefined);
   const showToast = useCallback((msg: string) => {
@@ -1518,12 +1519,20 @@ export default function App({ user, onSignOut }: AppProps) {
           find={
             find ?? {
               query: splitJobTitle(analysis.jobTitle).role.split(',')[0] || resume.headline,
-              country: '',
+              country: countryOf(resume.location),
               jobs: null,
             }
           }
           details={details}
           preps={preps}
+          kept={keptJobs}
+          onKeep={(update) =>
+            setKeptJobs((prev) => {
+              const next = update(prev);
+              persist('keptJobs', next);
+              return next;
+            })
+          }
           onFind={setFind}
           onDetails={(next) => {
             setDetails(next);

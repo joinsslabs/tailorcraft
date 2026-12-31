@@ -83,7 +83,7 @@ const TAXONOMY: TaxonomyEntry[] = [
   // Domain / Product / Security / Process
   { term: 'Observability', category: 'domain' },
   { term: 'SLOs', aliases: ['slo', 'sli', 'service level objectives'], category: 'domain' },
-  { term: 'Incident Response', aliases: ['on-call', 'postmortem'], category: 'domain' },
+  { term: 'Incident Response', aliases: ['on-call rotation', 'postmortem', 'incident management'], category: 'domain' },
   { term: 'Data Pipelines', aliases: ['etl', 'elt', 'data modeling'], category: 'domain' },
   { term: 'Data Governance', aliases: ['data quality'], category: 'domain' },
   { term: 'RAG', aliases: ['retrieval-augmented generation'], category: 'domain' },
@@ -107,7 +107,7 @@ const TAXONOMY: TaxonomyEntry[] = [
 
   // Soft Skills & Leadership
   { term: 'Cross-functional communication', aliases: ['cross-functional', 'cross functional'], category: 'soft' },
-  { term: 'Technical Mentorship', aliases: ['mentorship', 'mentored', 'mentor'], category: 'soft' },
+  { term: 'Mentoring', aliases: ['technical mentorship', 'mentorship', 'mentored', 'mentor'], category: 'soft' },
   { term: 'Stakeholder Management', aliases: ['stakeholders'], category: 'soft' },
   { term: 'Data-driven', category: 'soft' },
   { term: 'Go-To-Market', aliases: ['gtm'], category: 'soft' },
@@ -204,7 +204,7 @@ const TAXONOMY: TaxonomyEntry[] = [
   { term: 'Legal Research', category: 'domain' },
   { term: 'Contract Drafting', aliases: ['drafting contracts'], category: 'domain' },
   { term: 'Litigation', category: 'domain' },
-  { term: 'Calendar Management', aliases: ['scheduling'], category: 'domain' },
+  { term: 'Calendar Management', aliases: ['appointment scheduling', 'managing calendars', 'scheduling meetings'], category: 'domain' },
   { term: 'Data Entry', category: 'domain' },
   { term: 'Travel Arrangements', aliases: ['travel coordination'], category: 'domain' },
   { term: 'Technical Writing', aliases: ['technical documentation'], category: 'domain' },
@@ -324,6 +324,126 @@ const TAXONOMY: TaxonomyEntry[] = [
   { term: 'Monitoring and Evaluation', aliases: ['m&e'], category: 'domain' },
   { term: 'Community Outreach', aliases: ['community engagement'], category: 'domain' },
   { term: 'Google Classroom', category: 'tools' },
+
+  // Health and care
+  { term: 'Medicines Management', aliases: ['medication management', 'safe handling of medicines'], category: 'domain' },
+  { term: 'Clinical Assessment', aliases: ['patient assessment', 'clinical assessments', 'nursing assessment'], category: 'domain' },
+  { term: 'NMC Registration', aliases: ['nmc registered', 'nmc pin', 'registered with the nmc', 'nmc code'], category: 'domain' },
+  { term: 'AHPRA Registration', aliases: ['ahpra'], category: 'domain' },
+  { term: 'IV Therapy', aliases: ['cannulation', 'iv cannulation', 'intravenous therapy', 'iv medications'], category: 'domain' },
+  { term: 'Clinical Governance', category: 'domain' },
+  { term: 'End of Life Care', aliases: ['palliative care'], category: 'domain' },
+  { term: 'Intensive Care', aliases: ['critical care', 'icu'], category: 'domain' },
+  { term: 'Rehabilitation', category: 'domain' },
+  { term: 'Midwifery', category: 'domain' },
+  { term: 'Physiotherapy', category: 'domain' },
+  { term: 'Occupational Therapy', category: 'domain' },
+  { term: 'Radiography', category: 'domain' },
+  { term: 'Learning Disabilities', category: 'domain' },
+  { term: 'Catheter Care', aliases: ['catheterisation', 'catheterization'], category: 'domain' },
+  { term: 'Discharge Planning', category: 'domain' },
+  { term: 'Moving and Handling', aliases: ['patient handling'], category: 'domain' },
+  { term: 'Care Quality Standards', aliases: ['cqc'], category: 'domain' },
+
+  // Education and childcare
+  { term: 'Child Development', aliases: ['early childhood development', 'early years'], category: 'domain' },
+  { term: 'Behaviour Management', aliases: ['behavior management', 'positive behaviour support'], category: 'domain' },
+  { term: 'Teaching', aliases: ['classroom teaching', 'teaching experience'], category: 'domain' },
+  { term: 'Teaching Qualification', aliases: ['qts', 'pgce', 'teaching certificate', 'teaching certification', 'teaching license'], category: 'domain' },
+  { term: 'Tutoring', category: 'domain' },
+  { term: 'Lesson Delivery', aliases: ['deliver lessons', 'delivering lessons', 'deliver engaging lessons'], category: 'domain' },
+  { term: 'EYFS', category: 'domain' },
+
+  // Kitchens and hospitality
+  { term: 'Food Hygiene', aliases: ['kitchen hygiene', 'hygiene standards', 'haccp', 'food handling'], category: 'domain' },
+  { term: 'Cooking Techniques', aliases: ['culinary techniques', 'cooking methods'], category: 'domain' },
+  { term: 'Commercial Cookery', aliases: ['trade qualification in cookery'], category: 'domain' },
+  { term: 'Waste Control', aliases: ['wastage', 'food waste', 'waste reduction'], category: 'domain' },
+  { term: 'Kitchen Management', aliases: ['kitchen operations', 'run the kitchen'], category: 'domain' },
+  { term: 'Pastry', aliases: ['patisserie', 'baking'], category: 'domain' },
+  { term: 'Barista', aliases: ['coffee making'], category: 'domain' },
+  { term: 'Bartending', aliases: ['cocktails', 'bar service'], category: 'domain' },
+  { term: 'Guest Service', aliases: ['guest experience', 'guest satisfaction', 'guest relations'], category: 'domain' },
+  { term: 'Reservations', aliases: ['bookings'], category: 'domain' },
+  { term: 'Responsible Service of Alcohol', aliases: ['rsa certificate'], category: 'domain' },
+
+  // Shops
+  { term: 'Store Operations', aliases: ['store standards', 'day-to-day running of the store'], category: 'domain' },
+  { term: 'Sales Performance', aliases: ['sales targets', 'achieve targets', 'sales goals'], category: 'domain' },
+  { term: 'Customer Experience', category: 'domain' },
+  { term: 'Retail Management', aliases: ['store management'], category: 'domain' },
+  { term: 'Loss Prevention', aliases: ['shrinkage'], category: 'domain' },
+  { term: 'Staff Rostering', aliases: ['rostering', 'rota', 'rotas', 'staff scheduling'], category: 'domain' },
+  { term: 'Profit and Loss', aliases: ['p&l', 'profit & loss'], category: 'domain' },
+  { term: 'KPI Management', aliases: ['kpis', 'key performance indicators'], category: 'domain' },
+  { term: 'Commercial Awareness', aliases: ['commercially driven', 'commerciality'], category: 'domain' },
+
+  // Trades, building and engineering
+  { term: 'Electrical Maintenance', aliases: ['maintenance of electrical systems', 'maintain electrical'], category: 'domain' },
+  { term: 'Electrical Testing', aliases: ['testing and inspection', 'inspection and testing', 'electrical inspection'], category: 'domain' },
+  { term: 'Wiring Regulations', aliases: ['18th edition', 'bs 7671'], category: 'domain' },
+  { term: 'Power Distribution', aliases: ['electrical distribution', 'switchgear'], category: 'domain' },
+  { term: 'Building Management Systems', aliases: ['bms', 'building management system', 'building management control systems'], category: 'domain' },
+  { term: 'Fire Alarm Systems', aliases: ['fire detection', 'fire alarms'], category: 'domain' },
+  { term: 'CCTV', category: 'domain' },
+  { term: 'Access Control', aliases: ['access control systems'], category: 'domain' },
+  { term: 'PLC Programming', aliases: ['plc', 'plcs', 'scada'], category: 'domain' },
+  { term: 'Technical Drawings', aliases: ['electrical drawings', 'schematics', 'engineering drawings'], category: 'domain' },
+  { term: 'Reactive Maintenance', aliases: ['corrective maintenance', 'emergency maintenance', 'breakdown maintenance'], category: 'domain' },
+  { term: 'Refrigeration', aliases: ['chillers'], category: 'domain' },
+  { term: 'Pumps and Motors', aliases: ['motors and pumps'], category: 'domain' },
+  { term: 'Generators', aliases: ['standby generator', 'standby generators'], category: 'domain' },
+  { term: 'Power Tools', aliases: ['hand tools'], category: 'domain' },
+  { term: 'Painting and Decorating', category: 'domain' },
+  { term: 'Bricklaying', aliases: ['masonry'], category: 'domain' },
+  { term: 'Concrete Works', aliases: ['concreting'], category: 'domain' },
+  { term: 'Civil Engineering', aliases: ['civil design'], category: 'domain' },
+  { term: 'Civil 3D', category: 'domain' },
+  { term: 'Drainage Design', aliases: ['stormwater'], category: 'domain' },
+  { term: 'Geotechnical Engineering', aliases: ['geotechnical'], category: 'domain' },
+  { term: 'Construction Management', aliases: ['construction supervision'], category: 'domain' },
+  { term: 'Tendering', aliases: ['tender documents', 'tender preparation', 'bid preparation'], category: 'domain' },
+  { term: 'Site Inspections', aliases: ['site inspection'], category: 'domain' },
+  { term: 'CNC Machining', aliases: ['cnc'], category: 'domain' },
+
+  // Security, transport and warehouse
+  { term: 'Patrols', aliases: ['regular patrols', 'patrolling'], category: 'domain' },
+  { term: 'Security Operations', aliases: ['security services', 'site security'], category: 'domain' },
+  { term: 'Conflict Management', category: 'domain' },
+  { term: 'Physical Intervention', aliases: ['control and restraint'], category: 'domain' },
+  { term: 'Emergency Response', aliases: ['emergency procedures', 'first responder'], category: 'domain' },
+  { term: 'SIA Licence', aliases: ['sia license'], category: 'domain' },
+  { term: 'Crowd Control', category: 'domain' },
+  { term: 'Visitor Management', aliases: ['visitor control'], category: 'domain' },
+  { term: 'Incident Reporting', aliases: ['incident reports'], category: 'domain' },
+  { term: 'Goods Receiving', aliases: ['goods in', 'receiving goods'], category: 'domain' },
+  { term: 'Dispatch', category: 'domain' },
+  { term: 'Defensive Driving', category: 'domain' },
+
+  // Office, finance, law and people work
+  { term: 'General Ledger', category: 'domain' },
+  { term: 'Journal Entries', aliases: ['journals'], category: 'domain' },
+  { term: 'Balance Sheet', category: 'domain' },
+  { term: 'Variance Analysis', category: 'domain' },
+  { term: 'Cash Flow Management', aliases: ['cash flow', 'cashflow'], category: 'domain' },
+  { term: 'Fixed Assets', category: 'domain' },
+  { term: 'CPA', aliases: ['certified public accountant'], category: 'domain' },
+  { term: 'ACCA', category: 'domain' },
+  { term: 'Technical Accounting', category: 'domain' },
+  { term: 'Internal Controls', aliases: ['sox', 'sarbanes-oxley'], category: 'domain' },
+  { term: 'Cost Accounting', category: 'domain' },
+  { term: 'Accounting Software', category: 'domain' },
+  { term: 'Administration Support', aliases: ['administrative support', 'office administration'], category: 'domain' },
+  { term: 'Policy Development', category: 'domain' },
+  { term: 'Contract Management', aliases: ['contract administration'], category: 'domain' },
+  { term: 'Human Resources', category: 'domain' },
+  { term: 'Compensation and Benefits', category: 'domain' },
+  { term: 'Translation', aliases: ['interpreting'], category: 'domain' },
+  { term: 'Counselling', aliases: ['counseling'], category: 'domain' },
+  { term: 'Social Work', aliases: ['social worker'], category: 'domain' },
+  { term: 'Journalism', category: 'domain' },
+  { term: 'Photography', category: 'domain' },
+  { term: 'Video Editing', category: 'domain' },
   { term: 'Sage', category: 'tools' },
   { term: 'Team Leadership', aliases: ['people management', 'leading a team', 'staff supervision', 'led a team', 'supervised staff'], category: 'soft' },
   { term: 'Staff Training', aliases: ['training staff'], category: 'soft' },
@@ -332,6 +452,14 @@ const TAXONOMY: TaxonomyEntry[] = [
   { term: 'Attention to Detail', category: 'soft' },
   { term: 'Teamwork', aliases: ['team player'], category: 'soft' },
 ];
+
+/** Names of software that are also everyday words: "react quickly" and "you will excel" aren't skills. */
+const EVERYDAY_NAMES = new Set(
+  'React Excel Rust Swift Spark Helm Notion Looker Stripe Sage Intercom Jest Amplitude Ruby Flutter Angular Scala Playwright Illustrator Bash RAG Snowflake'.split(' ')
+);
+const namesTool = (text: string, term: string) =>
+  !EVERYDAY_NAMES.has(term) ||
+  new RegExp(`(?<![\\w+#.-])${term}(?![\\w+#]|\\.\\w| (?:in|at|quickly|to|as|within|when)\\b)`).test(text);
 
 const STOP_WORDS = new Set([
   'the', 'and', 'for', 'with', 'you', 'will', 'are', 'our', 'that', 'this', 'from',
@@ -503,9 +631,9 @@ function getResumeSearchCorpus(resume: ResumeData) {
 
 /** Headings whose sections describe the employer or the package, not the skills wanted. */
 const OFF_TOPIC_HEADING =
-  /^(about (us|the company|our company)|who we are|our (story|values|mission|culture|benefits)|company (overview|description)|(what we offer|perks|benefits|compensation|salary|pay|total rewards)\b|equal opportunity|eeo|diversity|privacy|important notice|recruitment (scams?|fraud)|how to apply|disclaimer|our commitment)/i;
+  /^(about (?!the (role|job|position|opportunity)|this|you\b)|who (we are|you.ll work with)|why (you|work|join|us)|join us|additional information|employer('s)? |disclosure and barring|certificate of sponsorship|details$|date posted|job locations?|supporting documents|(what.s in it|in it) for you|(staff|employee|your) benefits|we offer|working (here|with us)|the (benefits|package|perks)|our (story|values|mission|culture|benefits)|company (overview|description)|(what we offer|perks|benefits|compensation|salary|pay|total rewards)\b|equal opportunity|eeo|diversity|privacy|important notice|recruitment (scams?|fraud)|how to apply|disclaimer|our commitment)/i;
 const ON_TOPIC_HEADING =
-  /^(about (the|this) (role|job|position)|(key |core |main |your )?(responsibilities|requirements|qualifications|skills|duties)|what you|who you are|you (have|will|are)|must have|required|preferred|nice to have|minimum|basic|experience|the role|role|job (description|summary)|day to day)/i;
+  /^(person specification|essential|desirable|about (the|this) (role|job|position)|(key |core |main |your )?(responsibilities|requirements|qualifications|skills|duties)|what you|who you are|you (have|will|are)|must have|required|preferred|nice to have|minimum|basic|experience|the role|role|job (description|summary)|day to day)/i;
 
 function skillLines(jd: string): string[] {
   let skip = false;
@@ -513,13 +641,28 @@ function skillLines(jd: string): string[] {
     .split(/\r?\n/)
     .slice(1) // The first line is the job title.
     .filter((raw) => {
-      const line = raw.replace(/^[\s\-•*#]+/, '').trim();
+      const line = raw.replace(/^[\s\-•*#\u200b]+/, '').trim();
       if (line.length < 60) {
         if (ON_TOPIC_HEADING.test(line)) skip = false;
         else if (OFF_TOPIC_HEADING.test(line)) skip = true;
       }
-      return !skip && line && !/equal opportunity|regardless of race|accommodation|base (pay|salary)/i.test(line);
+      return !skip && line && !/equal opportunity|regardless of race|accommodation|base (pay|salary)|offenders act|barring service/i.test(line) && !isPerk(line);
     });
+}
+
+const PERK =
+  /\b(paternity|maternity|adoption leave|parental leave|pension|sick pay|annual leave|paid (leave|time off)|bank holidays?|discounts?|cycle to work|car scheme|referral scheme|uniform|(health|dental|life|medical) (insurance|cover)|private health|401\(?k|tuition|wellbeing|gym|bonus(es)?|incentive scheme|career (growth|development|progression)|costs? paid|fully funded|development courses)\b/i;
+/** A short line about the package. Someone whose job is running those schemes keeps theirs. */
+const isPerk = (line: string) =>
+  line.length < 110 && PERK.test(line) && !/^(administer|manage|process|advise|prepare|oversee|run|calculate|design|handle|develop)/i.test(line);
+
+/** The advert without the employer's story, its package, legal notices and its own name. */
+function askingText(jd: string, company: string): string {
+  const title = jd.split(/\r?\n/, 1)[0];
+  const body = skillLines(jd).join('\n');
+  // An advert laid out in a way we don't recognise is better read whole.
+  const text = body.length < jd.length * 0.12 ? jd : `${title}\n${body}`;
+  return company.length > 3 ? text.replace(new RegExp(escapeRegex(company), 'gi'), ' ') : text;
 }
 
 const PLACE_WORDS = (() => {
@@ -536,7 +679,7 @@ const PLACE_WORDS = (() => {
 })();
 
 const NOT_SKILLS = new Set(
-  'bachelor bachelors master masters degree diploma country countries office offices ipo usd eur gbp cad aud pto eeo eoe hr ceo cto cfo coo vp est pst cst utc gmt am pm faq id url llc inc ltd plc asap tbd overview summary purpose description vacation vision dental medical insurance paid holiday bonus equity stock monday friday january february march april may june july august september october november december people organization employees candidates applicants fortune series to not no any all if in on is it as we our services service engineers engineering assist assessment evaluation pod teams marketing finance education retail delivery release high investigation silicon valley combinator wfh pin office word business administration computer science al ak az ar ca co ct de fl ga hi ia id il in ks ky la ma md me mi mn mo ms mt nc nd ne nh nj nm nv ny oh ok or pa ri sc sd tn tx ut va vt wa wi wv wy dc'.split(' ')
+  'home right operations department departments managers program courses brand trust hospital street road avenue gps nhs rrp cuh hub story stories bachelor bachelors master masters degree diploma country countries office offices ipo usd eur gbp cad aud pto eeo eoe hr ceo cto cfo coo vp est pst cst utc gmt am pm faq id url llc inc ltd plc asap tbd overview summary purpose description vacation vision dental medical insurance paid holiday bonus equity stock monday friday january february march april may june july august september october november december people organization employees candidates applicants fortune series to not no any all if in on is it as we our services service engineers engineering assist assessment evaluation pod teams marketing finance education retail delivery release high investigation silicon valley combinator wfh pin office word business administration computer science al ak az ar ca co ct de fl ga hi ia id il in ks ky la ma md me mi mn mo ms mt nc nd ne nh nj nm nv ny oh ok or pa ri sc sd tn tx ut va vt wa wi wv wy dc'.split(' ')
 );
 
 /** "Advanced Cardiac Life Support (ACLS)" says what ACLS stands for. */
@@ -555,6 +698,12 @@ const ASK_TAIL = /\s*(?:\(.*\)|[-–,]?\s*(?:(?:is |are |would be )?(?:an? )?(?:
 const NOT_A_SKILL =
   /\b(you|your|we|our|us|will|must|should|can|be|is|are|have|has|who|that|this|weekends?|evenings?|shifts?|hours?|years?|salary|degree|diploma|bachelor.?s?|master.?s?|age|willing|able|available|own|right|other|etc|environment|day|days|equivalent|field|passion(ate)?|attitude|motivated|reliable|friendly|flexible|organi[sz]ed|english|similar|related|per|plus|good|strong|excellent)\b/i;
 
+/** What the last word of a skill looks like: "manual handling", "stock control", "patient transfer". */
+const SKILL_NOUN =
+  /(?:[a-z]{3}(?:ing|tion|sion|ment|ysis|graphy|ology|ics|cy|ance|ence)|control|care|safety|design|repair|licen[cs]e|certificate|law|sales|support|service|systems|software|tools|equipment|standards|methods|techniques|procedures|principles|regulations|accounts|records|reports|aid|hygiene|therapy)$/i;
+const VAGUE_START =
+  /^(frequent|occasional|constant|career|personal|professional|additional|exemplary|consistent|effective|exceptional|positive|recent|national|local|international|global|company|annual|rewarding|ongoing|continued|high|highly|genuine|real|clear|own|develop|maintain|delegate|respect|build|manage|ensure|provide|support|position|physical|client|staff|target|data|detail|external|internal|no|its|first|develop|proactive\w*|relationship|recognition|criminal|background|including|conducting|explain)\b/i;
+
 /** Short lines in the list of requirements are nearly always skills: "- Manual handling". */
 function askedFor(jd: string, captured: Set<string>): TaxonomyEntry[] {
   const out: TaxonomyEntry[] = [];
@@ -567,7 +716,7 @@ function askedFor(jd: string, captured: Set<string>): TaxonomyEntry[] {
       continue;
     }
     if (line.length < 60 && (ON_TOPIC_HEADING.test(line) || OFF_TOPIC_HEADING.test(line))) asking = false;
-    if (!asking || line.length > 90) continue;
+    if (!asking || line.length > 90 || isPerk(line)) continue;
     for (const part of line.replace(/[.;]$/, '').split(/\s*[,;/]\s*|\s+(?:and|or|&)\s+/)) {
       let term = part.trim();
       const short = term.match(/\(([A-Z]{2,6})\)/)?.[1].toLowerCase();
@@ -575,6 +724,7 @@ function askedFor(jd: string, captured: Set<string>): TaxonomyEntry[] {
       for (let i = 0; i < 3; i++) term = term.replace(ASK_LEAD, '').replace(ASK_TAIL, '').trim();
       const words = term.split(/\s+/);
       const lower = term.toLowerCase();
+      if (!SKILL_NOUN.test(term) || VAGUE_START.test(term)) continue;
       if (words.length < 2 || words.length > 4 || NOT_A_SKILL.test(term) || !/^[A-Za-z][A-Za-z\s'’-]+$/.test(term)) continue;
       if (words.some((w) => LINKING_WORDS.has(w.toLowerCase())) || words.some((w) => PLACE_WORDS.has(w.toLowerCase()))) continue;
       // "driving licence" is already covered by "Full driving licence".
@@ -586,6 +736,10 @@ function askedFor(jd: string, captured: Set<string>): TaxonomyEntry[] {
   }
   return out;
 }
+
+/** Words that show a capitalised name is something to know or to hold. */
+const NAMED_NEARBY =
+  /\b(certifi\w+|licen[cs]\w+|accredit\w+|registration|software|systems?|platforms?|tools?|using|proficien\w+|knowledge|experience|experienced|familiar\w*|skills?|skilled|such as|understanding|expertise|trained|fluent|frameworks?|stack|backed by|we use|with)\b/i;
 
 /**
  * Finds named tools, certifications and acronyms the list above doesn't know. It only accepts what
@@ -601,6 +755,7 @@ function extractDynamicKeywords(jd: string, alreadyCaptured: Set<string>): Taxon
   const counts = new Map<string, number>();
 
   for (const line of skillLines(jd)) {
+    if (!NAMED_NEARBY.test(line) && !/[,;/]/.test(line)) continue;
     // Mostly-capitalised lines are headings.
     const words = line.trim().split(/\s+/);
     if (words.length > 1 && words.filter((w) => /^[A-Z]/.test(w)).length / words.length > 0.7 && !/[,;/]/.test(line)) continue;
@@ -612,6 +767,8 @@ function extractDynamicKeywords(jd: string, alreadyCaptured: Set<string>): Taxon
       const before = line.slice(0, m.index).trimEnd();
       const startsSentence = !before || /[.!?:•*-]$/.test(before);
       if (startsSentence && !named) continue;
+      // Two capitalised words are as often a place, a brand or a department.
+      if (!named && !NAMED_NEARBY.test(line)) continue;
       if (/^(ai\b|u\.)/i.test(term)) continue;
       counts.set(term, (counts.get(term) || 0) + (named || term.includes(' ') || /[,(/]$/.test(before) ? 2 : 1));
     }
@@ -722,7 +879,7 @@ function scoreBulletAffinity(bulletText: string, keyword: string, category: Keyw
  */
 function craftBulletRewrite(original: string, keyword: string, category: KeywordCategory): string {
   const trimmed = original.trim().replace(/\.$/, '');
-  if (/mentorship/i.test(keyword)) return `${trimmed}, including technical mentorship of teammates.`;
+  if (/^mentoring$/i.test(keyword)) return `${trimmed}, including mentoring teammates.`;
   if (/cross-functional/i.test(keyword)) return `${trimmed}, in close cross-functional collaboration.`;
   if (category === 'soft') return `${trimmed}, with a focus on ${keyword.toLowerCase()}.`;
   if (category === 'technical' || category === 'tools') return `${trimmed}, using ${keyword}.`;
@@ -737,6 +894,7 @@ export function analyzeResumeAgainstJD(
 ): AnalysisResult {
   const excludedSet = new Set(excludedSkills.map((s) => s.toLowerCase()));
   const jobTitle = detectJobTitle(jobDescription);
+  const advert = askingText(jobDescription, splitJobTitle(jobTitle).company);
   const { sections, fullText: resumeText } = getResumeSearchCorpus(resume);
 
   const capturedLower = new Set<string>();
@@ -745,10 +903,10 @@ export function analyzeResumeAgainstJD(
   for (const entry of TAXONOMY) {
     const termsToCheck = [entry.term, ...(entry.aliases || [])];
     const totalFreq = termsToCheck.reduce(
-      (sum, t) => sum + countOccurrences(jobDescription, t),
+      (sum, t) => sum + countOccurrences(advert, t),
       0
     );
-    if (totalFreq > 0) {
+    if (totalFreq > 0 && (namesTool(advert, entry.term) || (entry.aliases ?? []).some((a) => countOccurrences(advert, a) > 0))) {
       candidates.push(entry);
       termsToCheck.forEach((t) => capturedLower.add(t.toLowerCase()));
     }
@@ -762,11 +920,11 @@ export function analyzeResumeAgainstJD(
   const keywords: ExtractedKeyword[] = candidates.map((entry) => {
     const termsToCheck = [entry.term, ...(entry.aliases || [])];
     const frequency = termsToCheck.reduce(
-      (sum, t) => sum + countOccurrences(jobDescription, t),
+      (sum, t) => sum + countOccurrences(advert, t),
       0
     );
-    const importance = detectImportance(jobDescription, termsToCheck);
-    const contextSnippet = extractContextSnippet(jobDescription, termsToCheck);
+    const importance = detectImportance(advert, termsToCheck);
+    const contextSnippet = extractContextSnippet(advert, termsToCheck);
 
     const loose = entry.category === 'domain' || entry.category === 'soft';
     let resumeCount = 0;

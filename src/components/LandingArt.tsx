@@ -1,4 +1,5 @@
-import { Building2, Check, Headphones, Users } from 'lucide-react';
+import { useState } from 'react';
+import { Calculator, Check, ChefHat, Stethoscope, Zap, type LucideIcon } from 'lucide-react';
 import { LOOKS } from './looks';
 import { Person } from './Person';
 
@@ -103,71 +104,134 @@ export const ExportArt = () => (
   </svg>
 );
 
-const JOBS = [
-  { title: 'Customer Success Manager', place: 'Remote, Nigeria', score: 81, icon: Users, skills: ['Onboarding', 'Renewals', 'CRM'] },
-  { title: 'Account Manager', place: 'Remote, anywhere', score: 67, icon: Building2, skills: ['Accounts', 'Reporting'] },
-  { title: 'Support Team Lead', place: 'Remote, Kenya', score: 54, icon: Headphones, skills: ['Helpdesk', 'Coaching'] },
+type Pick = {
+  job: string;
+  icon: LucideIcon;
+  who: number;
+  name: string;
+  jobs: { title: string; place: string; score: number; skills: string[] }[];
+  experience: string;
+};
+const PICKS: Pick[] = [
+  {
+    job: 'Nurse',
+    icon: Stethoscope,
+    who: 4,
+    name: 'Amara Bello',
+    jobs: [
+      { title: 'Registered Nurse, Rehabilitation', place: 'Melbourne, Australia', score: 84, skills: ['Wound Care', 'Triage', 'IV Therapy'] },
+      { title: 'Staff Nurse, Surgical Ward', place: 'Leeds, United Kingdom', score: 71, skills: ['Patient Care', 'Discharge Planning'] },
+      { title: 'Community Nurse', place: 'Cardiff, United Kingdom', score: 58, skills: ['Care Coordination'] },
+    ],
+    experience: 'I look after 12 patients a shift on a surgical ward.',
+  },
+  {
+    job: 'Chef',
+    icon: ChefHat,
+    who: 2,
+    name: 'Tunde Adeyemi',
+    jobs: [
+      { title: 'Chef de Partie', place: 'Sydney, Australia', score: 79, skills: ['Food Safety', 'Stock Control', 'Pastry'] },
+      { title: 'Sous Chef', place: 'Dubai, United Arab Emirates', score: 66, skills: ['Menu Planning', 'Cost Control'] },
+      { title: 'Demi Chef', place: 'Paris, France', score: 61, skills: ['Food Preparation'] },
+    ],
+    experience: 'I run the grill section for 180 covers a night.',
+  },
+  {
+    job: 'Electrician',
+    icon: Zap,
+    who: 2,
+    name: 'Kofi Mensah',
+    jobs: [
+      { title: 'Maintenance Electrician', place: 'Manchester, United Kingdom', score: 82, skills: ['Fault Finding', 'Wiring Regulations'] },
+      { title: 'Electrician', place: 'New York, United States', score: 68, skills: ['Electrical Installation', 'Power Tools'] },
+      { title: 'Building Services Technician', place: 'Toronto, Canada', score: 53, skills: ['Fire Alarm Systems'] },
+    ],
+    experience: 'I maintain the power and lighting in 14 buildings.',
+  },
+  {
+    job: 'Accountant',
+    icon: Calculator,
+    who: 4,
+    name: 'Zainab Yusuf',
+    jobs: [
+      { title: 'Financial Accountant', place: 'Lagos, Nigeria', score: 81, skills: ['IFRS', 'Month-end Close', 'Excel'] },
+      { title: 'Senior Accountant', place: 'Remote', score: 69, skills: ['General Ledger', 'Forecasting'] },
+      { title: 'Payroll Accountant', place: 'Nairobi, Kenya', score: 57, skills: ['Payroll'] },
+    ],
+    experience: 'I close the books for three companies in five days.',
+  },
 ];
 
-export const ApplyArt = () => (
-  <div
-    className="art-apply"
-    role="img"
-    aria-label="Example: jobs ranked by match, beside an application form that has been filled in for review"
-  >
-    <div className="art-jobs" aria-hidden="true">
-      {JOBS.map(({ title, place, score, icon: Icon, skills }) => (
-        <div key={title} className="art-job-card">
-          <span className="art-job-icon">
-            <Icon size={24} />
-          </span>
-          <div>
-            <strong>{title}</strong>
-            <span>{place}</span>
-            <ul>
-              {skills.map((s) => (
-                <li key={s}>
-                  <Check size={13} strokeWidth={3.5} /> {s}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <svg className="art-dial" viewBox="0 0 80 80">
-            <circle cx="40" cy="40" r="33" pathLength="100" />
-            <circle cx="40" cy="40" r="33" pathLength="100" strokeDasharray={`${score} 100`} transform="rotate(-90 40 40)" />
-            <text x="40" y="47" textAnchor="middle">
-              {score}%
-            </text>
-          </svg>
+/** The visitor picks a job and sees what a search and a filled form look like. All of it is made up. */
+export function ApplyArt() {
+  const [picked, setPicked] = useState(0);
+  const { icon: Icon, who, name, jobs, experience } = PICKS[picked];
+  return (
+    <>
+      <div className="find-picks" role="group" aria-label="Pick a job to see an example">
+        {PICKS.map((p, i) => (
+          <button key={p.job} type="button" aria-pressed={i === picked} onClick={() => setPicked(i)}>
+            {p.job}
+          </button>
+        ))}
+      </div>
+      <div className="art-apply" key={picked}>
+        <div className="art-jobs">
+          {jobs.map(({ title, place, score, skills }) => (
+            <div key={title} className="art-job-card">
+              <span className="art-job-icon">
+                <Icon size={24} aria-hidden="true" />
+              </span>
+              <div>
+                <strong>{title}</strong>
+                <span>{place}</span>
+                <ul>
+                  {skills.map((s) => (
+                    <li key={s}>
+                      <Check size={13} strokeWidth={3.5} aria-hidden="true" /> {s}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <svg className="art-dial" viewBox="0 0 80 80" role="img" aria-label={`${score}% match`}>
+                <circle cx="40" cy="40" r="33" pathLength="100" />
+                <circle cx="40" cy="40" r="33" pathLength="100" strokeDasharray={`${score} 100`} transform="rotate(-90 40 40)" />
+                <text x="40" y="47" textAnchor="middle">
+                  {score}%
+                </text>
+              </svg>
+            </div>
+          ))}
         </div>
-      ))}
-    </div>
-    <div className="art-form" aria-hidden="true">
-      <header>
-        <svg viewBox="0 0 64 64">
-          <Photo x={32} y={32} r={32} who={2} id="photo-c" />
-        </svg>
-        <div>
-          <strong>Application form</strong>
-          <span>Customer Success Manager</span>
+        <div className="art-form" role="img" aria-label={`Example application form for ${jobs[0].title}, filled in for review`}>
+          <header>
+            <svg viewBox="0 0 64 64">
+              <Photo x={32} y={32} r={32} who={who} id="photo-c" />
+            </svg>
+            <div>
+              <strong>Application form</strong>
+              <span>{jobs[0].title}</span>
+            </div>
+          </header>
+          {[
+            ['Full name', name],
+            ['Notice period', '4 weeks'],
+            ['Relevant experience', experience],
+          ].map(([k, v]) => (
+            <label key={k}>
+              {k}
+              <span>
+                {v} <Check size={18} strokeWidth={3} />
+              </span>
+            </label>
+          ))}
+          <footer>
+            <em>Filled for you. Check it, then submit.</em>
+            <b>Submit</b>
+          </footer>
         </div>
-      </header>
-      {[
-        ['Full name', 'Tunde Adeyemi'],
-        ['Notice period', '4 weeks'],
-        ['Relevant experience', 'I looked after 40 accounts and kept 94% of them.'],
-      ].map(([k, v]) => (
-        <label key={k}>
-          {k}
-          <span>
-            {v} <Check size={18} strokeWidth={3} />
-          </span>
-        </label>
-      ))}
-      <footer>
-        <em>Filled for you. Check it, then submit.</em>
-        <b>Submit</b>
-      </footer>
-    </div>
-  </div>
-);
+      </div>
+    </>
+  );
+}

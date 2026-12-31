@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { SAMPLE_PRESETS } from '../src/data/samples';
 import { analyzeResumeAgainstJD, splitJobTitle } from '../src/engine/analyzer';
 import { autoFillPayload, draftAnswer, tailoredResume } from '../src/engine/applyAssistant';
-import { assessJob, yearsRequired, yearsWorked, type JobListing } from '../src/engine/jobFinder';
+import { assessJob, countryOf, markSkills, suggestedSearches, yearsRequired, yearsWorked, type JobListing } from '../src/engine/jobFinder';
 import { titleRelevance } from '../server/jobs';
 
 const resume = SAMPLE_PRESETS[0].resume;
@@ -29,7 +29,7 @@ Requirements
 Benefits
 - Dental Insurance, Paid Vacation and Wellness Wednesday, plus 401K Matching`;
   const terms = analyzeResumeAgainstJD(resume, jd).keywords.map((k) => k.term);
-  expect(terms).toEqual(expect.arrayContaining(['BLS', 'ACLS', 'Triage', 'Patient Education', 'ICU']));
+  expect(terms).toEqual(expect.arrayContaining(['BLS', 'ACLS', 'Triage', 'Patient Education', 'Intensive Care']));
   expect(terms.join(' ')).not.toMatch(/Sunrise|United|These|Dental|Wellness|Matching|401K/);
 });
 
@@ -74,4 +74,21 @@ test('drafts never invent, and unfinished text is not sent to forms', () => {
   ]));
   expect(sent.coverLetter).toBe('');
   expect(sent.answers).toHaveLength(1);
+});
+
+test('searches start from the resume’s own titles and country', () => {
+  const r = { ...SAMPLE_PRESETS[0].resume, headline: 'Senior Nurse | Wound care', experience: [{ ...SAMPLE_PRESETS[0].resume.experience[0], role: 'Senior nurse' }, { ...SAMPLE_PRESETS[0].resume.experience[0], role: 'Ward Manager, Surgery' }] };
+  expect(suggestedSearches(r)).toEqual(['Senior Nurse', 'Ward Manager']);
+  expect(['San Francisco, CA', 'Lagos, Nigeria', 'London, UK', 'Toronto, Canada', 'Remote', ''].map(countryOf)).toEqual(['US', 'NG', 'GB', 'CA', '', '']);
+});
+
+test('skills are marked inside the advert, longest first', () => {
+  expect(markSkills('C++ and Food Safety, not food.', ['Food Safety'], ['C++', 'Food'])).toEqual([
+    { text: 'C++', mark: 'lacks' },
+    { text: ' and ' },
+    { text: 'Food Safety', mark: 'has' },
+    { text: ', not ' },
+    { text: 'food', mark: 'lacks' },
+    { text: '.' },
+  ]);
 });
