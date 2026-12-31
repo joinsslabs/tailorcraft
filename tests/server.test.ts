@@ -311,6 +311,9 @@ test('pages carry the chosen theme and stay on the main address', async () => {
   expect(html).toContain(`property="og:image" content="${ORIGIN}/share.jpg"`);
   expect(html).toContain(`property="og:url" content="${ORIGIN}/"`);
   expect((await call('/assets/gone.js')).status).toBe(404);
+  expect((await call('/no-such-page')).status).toBe(404);
+  // An address that starts with two slashes must not send people to another site.
+  expect((await call('//evil.test/')).headers.get('Location')).toBe(`${ORIGIN}//evil.test`);
   const other = await handle(new Request('https://old.test/app?x=1'), env);
   expect([other.status, other.headers.get('Location')]).toEqual([302, `${ORIGIN}/app?x=1`]);
 });

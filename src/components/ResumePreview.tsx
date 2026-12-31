@@ -132,8 +132,9 @@ export const ResumePreview: React.FC<ResumePreviewProps> = ({
           {resume.education.map((edu) => (
             <div key={edu.id} className="rp-edu-item">
               <div>
-                <strong>{edu.degree}</strong>
-                {edu.school && <span> — {edu.school}</span>}
+                {edu.degree && <strong>{edu.degree}</strong>}
+                {edu.school && <span>{edu.degree && ' — '}{edu.school}</span>}
+                {edu.details && <div className="rp-proj-desc">{edu.details}</div>}
               </div>
               {edu.year && <span className="rp-edu-year">{edu.year}</span>}
             </div>

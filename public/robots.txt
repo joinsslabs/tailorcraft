@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /api/
+Disallow: /app
+Disallow: /admin
+
+Sitemap: https://tailorcraftedcv.web.app/sitemap.xml

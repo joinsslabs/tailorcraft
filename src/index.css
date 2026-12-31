@@ -2504,6 +2504,8 @@ html { scroll-behavior: smooth; }
 .match-bar b { font: 800 1.7rem/1 var(--display); min-width: 4ch; text-align: right; }
 
 .how, .pricing, .faq, .find { padding-block: clamp(60px, 8vw, 110px); }
+.diff-removed + .diff-added { margin-left: 0.3em; }
+
 /* The skills game */
 .gap-band { background: radial-gradient(60% 90% at 78% 50%, color-mix(in srgb, var(--brand-track) 70%, var(--brand)), transparent), var(--brand); color: var(--on-brand); padding-block: clamp(56px, 7vw, 100px); }
 .game { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 40px 72px; align-items: center; }
@@ -2630,7 +2632,7 @@ html { scroll-behavior: smooth; }
 .faq details { border-bottom: 1.5px solid #c5ccdd; }
 .faq summary { cursor: pointer; font-weight: 600; font-size: 1.1rem; padding: 17px 0; }
 .faq details p { margin: 0 0 20px; color: #3a4259; max-width: 62ch; }
-.site-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-block: 28px; border-top: 1.5px solid #c5ccdd; color: var(--text-muted); }
+.site-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding-block: 28px; border-top: 1.5px solid #c5ccdd; color: var(--text-muted); }
 
 .site-footer p { margin: 0; text-align: right; font-size: 0.95rem; }
 .site-footer .logo { color: var(--text-main); }
@@ -2656,6 +2658,10 @@ html { scroll-behavior: smooth; }
   .art-dial { width: 66px; height: 66px; }
   .art-form header, .art-form label, .art-form footer { padding-inline: 18px; }
 }
+@media (max-width: 640px) {
+  .site-footer p { text-align: left; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   html { scroll-behavior: auto; }

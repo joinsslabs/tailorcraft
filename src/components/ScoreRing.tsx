@@ -62,6 +62,15 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({ analysis }) => {
               <span>Up to {analysis.potentialScore}% with pending edits</span>
             </div>
           )}
+          {analysis.totalKeywords < 4 && (
+            <div className="overused-pill">
+              <AlertTriangle size={13} />
+              <span>
+                Only {analysis.totalKeywords} {analysis.totalKeywords === 1 ? 'skill' : 'skills'} found in this job post. Paste the full
+                description for a fair score.
+              </span>
+            </div>
+          )}
           {analysis.overusedKeywords.length > 0 && (
             <div className="overused-pill" title="Avoid keyword stuffing (>4 mentions)">
               <AlertTriangle size={13} />

@@ -1,11 +1,11 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { DeskTakenArt, Skyline, TowerArt } from '../components/CityArt';
 import { GapGame } from '../components/GapGame';
+import { Go } from '../components/Go';
 import { ApplyArt, ExportArt, ImproveArt } from '../components/LandingArt';
 import { MatchDemo } from '../components/MatchDemo';
 import { Logo } from '../components/Logo';
 import { fetchPlan, formatPlan, type Plan, type User } from '../lib/account';
-import { navigate } from '../lib/router';
 
 const FREE = [
   'Match score and missing keywords for any job',
@@ -41,22 +41,6 @@ const FAQ: [string, string][] = [
     'Yes, from the account menu at any time. You keep Pro until the end of the period you’ve paid for.',
   ],
 ];
-
-function Go({ to, className, children }: { to: string; className: string; children: ReactNode }) {
-  return (
-    <a
-      href={to}
-      className={className}
-      onClick={(e) => {
-        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-        e.preventDefault();
-        navigate(to);
-      }}
-    >
-      {children}
-    </a>
-  );
-}
 
 export function Landing({ user }: { user: User | null }) {
   const [plan, setPlan] = useState<Plan | null>(null);

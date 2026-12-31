@@ -47,6 +47,8 @@ export function yearsWorked(resume: ResumeData, now = new Date()): number | null
     const year = text.match(/\b(19|20)\d{2}\b/)?.[0];
     if (!year) return null;
     const month = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').findIndex((m) => text.toLowerCase().includes(m));
+    const numbered = Number(text.match(/^(\d{1,2})\s?[/.]/)?.[1] ?? 0) - 1; // "03/2017"
+    if (numbered >= 0 && numbered < 12) return Number(year) + (numbered + (end ? 1 : 0)) / 12;
     return Number(year) + (month >= 0 ? (month + (end ? 1 : 0)) / 12 : end ? 0.5 : 0);
   };
   const spans = resume.experience

@@ -51,6 +51,13 @@ async function loadSession() {
   return fetchMe();
 }
 
+const TITLES: Record<string, string> = {
+  '/': 'TailorCraftedCV: match your resume to the job',
+  '/app': 'Your resume | TailorCraftedCV',
+  '/signin': 'Sign in | TailorCraftedCV',
+  '/admin': 'Admin | TailorCraftedCV',
+};
+
 let firstLoad: ReturnType<typeof loadSession> | undefined;
 
 export function Root() {
@@ -80,7 +87,22 @@ export function Root() {
     }
   }, [session.state, isApp, isAdmin, isSignIn, user]);
 
-  if (!isApp && !isSignIn && !isAdmin) return <Landing user={user} />;
+  useEffect(() => {
+    document.title = TITLES[path] ?? 'Page not found | TailorCraftedCV';
+  }, [path]);
+
+  if (path === '/') return <Landing user={user} />;
+  if (!(path in TITLES)) {
+    return (
+      <Splash>
+        <h1>This page doesn’t exist</h1>
+        <p>The link may be old or mistyped.</p>
+        <button type="button" className="btn btn-primary" onClick={() => navigate('/')}>
+          Go to the home page
+        </button>
+      </Splash>
+    );
+  }
   if (session.state === 'error') {
     return (
       <Splash>

@@ -128,8 +128,8 @@ const TAXONOMY: TaxonomyEntry[] = [
   { term: 'Case Management', category: 'domain' },
   { term: 'Patient Education', category: 'domain' },
   { term: 'BLS', aliases: ['basic life support'], category: 'domain' },
-  { term: 'ACLS', category: 'domain' },
-  { term: 'CPR', category: 'domain' },
+  { term: 'ACLS', aliases: ['advanced cardiac life support', 'advanced life support'], category: 'domain' },
+  { term: 'CPR', aliases: ['cardiopulmonary resuscitation'], category: 'domain' },
   { term: 'HIPAA', category: 'domain' },
   { term: 'Infection Control', aliases: ['infection prevention'], category: 'domain' },
   { term: 'Telehealth', aliases: ['telemedicine'], category: 'domain' },
@@ -270,6 +270,67 @@ const TAXONOMY: TaxonomyEntry[] = [
   { term: 'pandas', category: 'technical' },
   { term: 'TensorFlow', category: 'technical' },
   { term: 'Elasticsearch', category: 'technical' },
+
+  // Care, trades, retail, hospitality, transport and office work
+  { term: 'Wound Care', aliases: ['wound dressing', 'wound management'], category: 'domain' },
+  { term: 'Vital Signs', aliases: ['patient observations'], category: 'domain' },
+  { term: 'Phlebotomy', aliases: ['venipuncture', 'blood draws'], category: 'domain' },
+  { term: 'Pediatric Care', aliases: ['paediatric care', 'pediatrics', 'paediatrics'], category: 'domain' },
+  { term: 'Personal Care', category: 'domain' },
+  { term: 'Safeguarding', category: 'domain' },
+  { term: 'First Aid', category: 'domain' },
+  { term: 'Dementia Care', category: 'domain' },
+  { term: 'Pharmacology', category: 'domain' },
+  { term: 'Dispensing', category: 'domain' },
+  { term: 'Management Accounts', category: 'domain' },
+  { term: 'Financial Analysis', category: 'domain' },
+  { term: 'VAT', aliases: ['vat returns'], category: 'domain' },
+  { term: 'Invoicing', aliases: ['invoices', 'invoice processing'], category: 'domain' },
+  { term: 'Credit Control', aliases: ['debt collection'], category: 'domain' },
+  { term: 'Cost Control', aliases: ['cost reduction'], category: 'domain' },
+  { term: 'Cash Handling', aliases: ['till operation'], category: 'domain' },
+  { term: 'Point of Sale', aliases: ['pos', 'epos'], category: 'domain' },
+  { term: 'Stock Control', aliases: ['stock management', 'stock taking', 'stocktaking'], category: 'domain' },
+  { term: 'Visual Merchandising', category: 'domain' },
+  { term: 'Upselling', aliases: ['cross-selling'], category: 'domain' },
+  { term: 'Food Preparation', aliases: ['food prep'], category: 'domain' },
+  { term: 'Menu Planning', aliases: ['menu development'], category: 'domain' },
+  { term: 'Housekeeping', category: 'domain' },
+  { term: 'Front Desk', aliases: ['front of house', 'reception duties'], category: 'domain' },
+  { term: 'Driving Licence', aliases: ["driver's license", 'drivers license', 'driving license', "driver's licence", 'clean licence'], category: 'domain' },
+  { term: 'Route Planning', aliases: ['plan routes', 'planned routes'], category: 'domain' },
+  { term: 'Forklift', aliases: ['forklift licence', 'forklift license'], category: 'domain' },
+  { term: 'Manual Handling', aliases: ['heavy lifting'], category: 'domain' },
+  { term: 'Vehicle Maintenance', aliases: ['vehicle checks', 'vehicle inspections'], category: 'domain' },
+  { term: 'Order Picking', aliases: ['picking and packing', 'pick and pack'], category: 'domain' },
+  { term: 'Warehouse Operations', aliases: ['warehousing', 'warehouse management'], category: 'domain' },
+  { term: 'Fleet Management', category: 'domain' },
+  { term: 'Welding', category: 'domain' },
+  { term: 'Electrical Installation', aliases: ['electrical wiring'], category: 'domain' },
+  { term: 'Plumbing', category: 'domain' },
+  { term: 'Carpentry', aliases: ['joinery'], category: 'domain' },
+  { term: 'HVAC', category: 'domain' },
+  { term: 'Fault Finding', aliases: ['fault diagnosis', 'troubleshooting'], category: 'domain' },
+  { term: 'Risk Assessment', category: 'domain' },
+  { term: 'Site Supervision', aliases: ['site management'], category: 'domain' },
+  { term: 'Quantity Surveying', aliases: ['bill of quantities'], category: 'domain' },
+  { term: 'Structural Design', aliases: ['structural analysis'], category: 'domain' },
+  { term: 'Report Writing', category: 'domain' },
+  { term: 'Record Keeping', aliases: ['record-keeping'], category: 'domain' },
+  { term: 'Minute Taking', aliases: ['meeting minutes'], category: 'domain' },
+  { term: 'Diary Management', category: 'domain' },
+  { term: 'Onboarding', category: 'domain' },
+  { term: 'Fundraising', aliases: ['grant writing'], category: 'domain' },
+  { term: 'Monitoring and Evaluation', aliases: ['m&e'], category: 'domain' },
+  { term: 'Community Outreach', aliases: ['community engagement'], category: 'domain' },
+  { term: 'Google Classroom', category: 'tools' },
+  { term: 'Sage', category: 'tools' },
+  { term: 'Team Leadership', aliases: ['people management', 'leading a team', 'staff supervision', 'led a team', 'supervised staff'], category: 'soft' },
+  { term: 'Staff Training', aliases: ['training staff'], category: 'soft' },
+  { term: 'Time Management', category: 'soft' },
+  { term: 'Problem Solving', aliases: ['problem-solving'], category: 'soft' },
+  { term: 'Attention to Detail', category: 'soft' },
+  { term: 'Teamwork', aliases: ['team player'], category: 'soft' },
 ];
 
 const STOP_WORDS = new Set([
@@ -301,6 +362,41 @@ function countOccurrences(haystack: string, needle: string): number {
         new RegExp(`(?<![a-z0-9+#.])${escapeRegex(needle)}(?![a-z0-9+#]|\\.[a-z0-9])`, 'gi');
   const matches = haystack.match(pattern);
   return matches ? matches.length : 0;
+}
+
+/** Crude word root, so "administered", "administering" and "administration" are the same word. */
+function rootOf(word: string): string {
+  return word
+    .toLowerCase()
+    .replace(/ies$/, 'y')
+    .replace(/i?at(?:ions?|ing|ed|es?|ives?)$/, '')
+    .replace(/(?:e?ments?|ings?|ed|es|s)$/, '')
+    .replace(/er$/, 'r')
+    .replace(/([b-df-hj-np-tv-z])\1$/, '$1')
+    .replace(/[ey]$/, '');
+}
+
+const LINKING_WORDS = new Set(['of', 'and', 'the', 'to', 'for', 'in', 'on', 'a', 'with']);
+/** Longest stretch the words of one skill may be spread over: "administered pain medication". */
+const PHRASE_SPAN = 6;
+
+/**
+ * Finds a skill written another way: "Administered medication" shows medication administration.
+ * All its words have to be close together in one sentence. Names of tools never go through this.
+ */
+function mentionsPhrase(text: string, phrase: string): boolean {
+  if (/[A-Z]{2,}|[^A-Za-z\s-]/.test(phrase)) return false;
+  const roots = phrase.split(/[\s-]+/).filter((w) => !LINKING_WORDS.has(w.toLowerCase())).map(rootOf);
+  // One word alone has to be long to be safe, and "accounts" isn't accounting.
+  if (roots.length === 1 && (roots[0].length < 5 || /^(marketing|accounting|engineering)$/i.test(phrase))) return false;
+  if (roots.some((r) => r.length < 3)) return false;
+  return text.split(/[.;:!?\n,•]+/).some((sentence) => {
+    const words = (sentence.match(/[A-Za-z]+/g) ?? []).map(rootOf);
+    return words.some((_, i) => {
+      const near = words.slice(i, i + PHRASE_SPAN);
+      return roots.includes(near[0]) && roots.every((r) => near.includes(r));
+    });
+  });
 }
 
 /** Splits "Role — Company" without breaking hyphenated words such as "Full-Stack". */
@@ -340,6 +436,11 @@ function extractContextSnippet(jd: string, terms: string[]): string {
   return '';
 }
 
+const OPTIONAL_RE = /\b(preferred|preferably|desirable|desired|advantage(ous)?|nice[- ]to[- ]have|(is|are|would be|as) an? (big |strong |real )?(plus|bonus)|a plus|bonus|ideally|optional|not essential)\b/i;
+
+const sentenceWith = (line: string, term: string) =>
+  line.split(/(?<=[.;!?])\s+/).find((s) => countOccurrences(s, term) > 0) ?? line;
+
 function detectImportance(jd: string, terms: string[]): KeywordImportance {
   const lines = jd.split(/\r?\n/);
   let currentSection: KeywordImportance = 'required';
@@ -364,8 +465,9 @@ function detectImportance(jd: string, terms: string[]): KeywordImportance {
 
     for (const t of terms) {
       if (countOccurrences(original, t) > 0) {
-        if (currentSection === 'required') return 'required';
-        bestImportance = currentSection;
+        const optional = OPTIONAL_RE.test(sentenceWith(original, t));
+        if (currentSection === 'required' && !optional) return 'required';
+        bestImportance = 'preferred';
       }
     }
   }
@@ -383,11 +485,15 @@ function getResumeSearchCorpus(resume: ResumeData) {
     })),
     ...resume.experience.map((exp) => ({
       label: `${exp.role} @ ${exp.company}`,
-      text: `${exp.role} ${exp.company} ${exp.bullets.map((b) => b.text).join(' ')}`,
+      text: [exp.role, exp.company, ...exp.bullets.map((b) => b.text)].join('\n'),
     })),
     ...resume.projects.map((p) => ({
       label: `Project: ${p.name}`,
       text: `${p.name} ${p.description}`,
+    })),
+    ...resume.education.map((e) => ({
+      label: `Education: ${e.degree || e.school}`,
+      text: [e.degree, e.school, e.details].filter(Boolean).join('\n'),
     })),
   ];
 
@@ -430,8 +536,56 @@ const PLACE_WORDS = (() => {
 })();
 
 const NOT_SKILLS = new Set(
-  'usd eur gbp cad aud pto eeo eoe hr ceo cto cfo coo vp est pst cst utc gmt am pm faq id url llc inc ltd plc asap tbd overview summary purpose description vacation vision dental medical insurance paid holiday bonus equity stock monday friday january february march april may june july august september october november december people organization employees candidates applicants fortune series to not no any all if in on is it as we our services service engineers engineering assist assessment evaluation pod teams marketing finance education retail delivery release high investigation silicon valley combinator wfh pin office word business administration computer science al ak az ar ca co ct de fl ga hi ia id il in ks ky la ma md me mi mn mo ms mt nc nd ne nh nj nm nv ny oh ok or pa ri sc sd tn tx ut va vt wa wi wv wy dc'.split(' ')
+  'bachelor bachelors master masters degree diploma country countries office offices ipo usd eur gbp cad aud pto eeo eoe hr ceo cto cfo coo vp est pst cst utc gmt am pm faq id url llc inc ltd plc asap tbd overview summary purpose description vacation vision dental medical insurance paid holiday bonus equity stock monday friday january february march april may june july august september october november december people organization employees candidates applicants fortune series to not no any all if in on is it as we our services service engineers engineering assist assessment evaluation pod teams marketing finance education retail delivery release high investigation silicon valley combinator wfh pin office word business administration computer science al ak az ar ca co ct de fl ga hi ia id il in ks ky la ma md me mi mn mo ms mt nc nd ne nh nj nm nv ny oh ok or pa ri sc sd tn tx ut va vt wa wi wv wy dc'.split(' ')
 );
+
+/** "Advanced Cardiac Life Support (ACLS)" says what ACLS stands for. */
+function spelledOut(jd: string, acronym: string): string[] {
+  if (!/^[A-Z]{2,6}$/.test(acronym)) return [];
+  const before = jd.match(new RegExp(`([A-Za-z][A-Za-z\\s-]{5,60}?)\\s*\\(${acronym}\\)`))?.[1];
+  const words = before?.trim().split(/[\s-]+/).slice(-acronym.length) ?? [];
+  return words.length === acronym.length && words.every((w, i) => w[0].toUpperCase() === acronym[i]) ? [words.join(' ')] : [];
+}
+
+const ASK_HEADING =
+  /^((key |core |main |essential |minimum |basic |job |person )?(requirements?|qualifications?|skills?( required| needed)?|specification|criteria)|what (you need|you.ll need|you.ll bring|you bring|we.re looking for|we are looking for)|must[- ]haves?|nice[- ]to[- ]haves?|you (have|will have|should have|need)|essential|desirable|preferred|required|who you are|about you)\b/i;
+const ASK_LEAD =
+  /^(?:(?:an?|some|any|proven|strong|good|great|excellent|solid|basic|advanced|sound|valid|full|current|clean|working|practical|hands-on|previous|prior|relevant|demonstrated|minimum|at least|\d+\+?|years?'?|of|in|with|experience|knowledge|understanding|familiarity|ability|skills?|proficiency|proficient|uk|us)\s+)+/i;
+const ASK_TAIL = /\s*(?:\(.*\)|[-–,]?\s*(?:(?:is |are |would be )?(?:an? )?(?:plus|bonus|advantage|essential|required|preferred|desirable|desired|must)|skills?|experience|knowledge|abilit(?:y|ies)))\s*$/i;
+const NOT_A_SKILL =
+  /\b(you|your|we|our|us|will|must|should|can|be|is|are|have|has|who|that|this|weekends?|evenings?|shifts?|hours?|years?|salary|degree|diploma|bachelor.?s?|master.?s?|age|willing|able|available|own|right|other|etc|environment|day|days|equivalent|field|passion(ate)?|attitude|motivated|reliable|friendly|flexible|organi[sz]ed|english|similar|related|per|plus|good|strong|excellent)\b/i;
+
+/** Short lines in the list of requirements are nearly always skills: "- Manual handling". */
+function askedFor(jd: string, captured: Set<string>): TaxonomyEntry[] {
+  const out: TaxonomyEntry[] = [];
+  let asking = false;
+  for (const raw of jd.split(/\r?\n/).slice(1)) {
+    const line = raw.replace(/^[\s\-•*#·●▪]+/, '').trim();
+    if (!line) continue;
+    if (line.length < 60 && ASK_HEADING.test(line) && !/,/.test(line)) {
+      asking = true;
+      continue;
+    }
+    if (line.length < 60 && (ON_TOPIC_HEADING.test(line) || OFF_TOPIC_HEADING.test(line))) asking = false;
+    if (!asking || line.length > 90) continue;
+    for (const part of line.replace(/[.;]$/, '').split(/\s*[,;/]\s*|\s+(?:and|or|&)\s+/)) {
+      let term = part.trim();
+      const short = term.match(/\(([A-Z]{2,6})\)/)?.[1].toLowerCase();
+      if (short && captured.has(short)) continue;
+      for (let i = 0; i < 3; i++) term = term.replace(ASK_LEAD, '').replace(ASK_TAIL, '').trim();
+      const words = term.split(/\s+/);
+      const lower = term.toLowerCase();
+      if (words.length < 2 || words.length > 4 || NOT_A_SKILL.test(term) || !/^[A-Za-z][A-Za-z\s'’-]+$/.test(term)) continue;
+      if (words.some((w) => LINKING_WORDS.has(w.toLowerCase())) || words.some((w) => PLACE_WORDS.has(w.toLowerCase()))) continue;
+      // "driving licence" is already covered by "Full driving licence".
+      if ([...captured].some((c) => c.length > 3 && (lower.includes(c) || c.includes(lower)))) continue;
+      captured.add(lower);
+      out.push({ term: term[0].toUpperCase() + term.slice(1), category: 'domain' });
+      if (out.length >= 8) return out;
+    }
+  }
+  return out;
+}
 
 /**
  * Finds named tools, certifications and acronyms the list above doesn't know. It only accepts what
@@ -469,7 +623,7 @@ function extractDynamicKeywords(jd: string, alreadyCaptured: Set<string>): Taxon
     const lower = term.toLowerCase();
     if (alreadyCaptured.has(lower) || kept.some((k) => k.term.toLowerCase().includes(lower) || lower.includes(k.term.toLowerCase()))) continue;
     alreadyCaptured.add(lower);
-    kept.push({ term, category: 'domain' });
+    kept.push({ term, aliases: spelledOut(jd, term), category: 'domain' });
     if (kept.length >= 6) break;
   }
   return kept;
@@ -514,7 +668,22 @@ function pickBestSkillGroup(resume: ResumeData, keyword: string, category: Keywo
   return { id: 'new-group', category: category === 'tools' ? 'Tools & Infrastructure' : 'Core Skills' };
 }
 
-function scoreBulletAffinity(bulletText: string, keyword: string, category: KeywordCategory): number {
+/** Held or not held: these can be listed as a skill, but never woven into a sentence about something else. */
+const CREDENTIAL_RE =
+  /licen[cs]e|certificat|\bcertified\b|registered nurse|^(bls|acls|cpr|pals|pgce|acca|cpa|cfa|cima|aca|ican|pmp|prince2|cissp|cism|cipd|shrm|phr|nebosh|iosh|cscs|cdl|hgv|dbs|qts|nmc|nmcn|coren|comptia|ccna|itil)\b/i;
+
+const FILLER = new Set('requirements experience knowledge must know lead work team strong ability required also including skills using need have will with'.split(' '));
+const contentRoots = (text: string) =>
+  new Set((text.match(/[A-Za-z]{4,}/g) ?? []).filter((w) => !STOP_WORDS.has(w.toLowerCase()) && !FILLER.has(w.toLowerCase())).map(rootOf));
+
+/** How closely a bullet relates to a skill. Below 4, adding the skill to it would read as made up. */
+const MIN_AFFINITY = 4;
+
+/** Everyday skills are lower case in a sentence. Names and acronyms keep their capitals. */
+const inSentence = (term: string) =>
+  /^[A-Z][a-z]+(?:[ -][A-Za-z][a-z]+)*$/.test(term) && !/google|agile|sigma/i.test(term) ? term.toLowerCase() : term;
+
+function scoreBulletAffinity(bulletText: string, keyword: string, category: KeywordCategory, context: string): number {
   const lower = bulletText.toLowerCase();
   let score = 0;
 
@@ -538,6 +707,10 @@ function scoreBulletAffinity(bulletText: string, keyword: string, category: Keyw
 
   // Prefer bullets that don't already mention the keyword
   if (countOccurrences(bulletText, keyword) > 0) return -100;
+  const words = contentRoots(bulletText);
+  for (const root of contentRoots(keyword)) if (words.has(root)) score += 4;
+  for (const root of contentRoots(context)) if (words.has(root)) score += 2;
+  if (score < MIN_AFFINITY) return 0;
   // Slightly prefer medium-length bullets so rewrites stay crisp
   if (bulletText.length > 45 && bulletText.length < 160) score += 2;
   return score;
@@ -553,7 +726,7 @@ function craftBulletRewrite(original: string, keyword: string, category: Keyword
   if (/cross-functional/i.test(keyword)) return `${trimmed}, in close cross-functional collaboration.`;
   if (category === 'soft') return `${trimmed}, with a focus on ${keyword.toLowerCase()}.`;
   if (category === 'technical' || category === 'tools') return `${trimmed}, using ${keyword}.`;
-  return `${trimmed}, covering ${keyword}.`;
+  return `${trimmed}, covering ${inSentence(keyword)}.`;
 }
 
 export function analyzeResumeAgainstJD(
@@ -584,7 +757,7 @@ export function analyzeResumeAgainstJD(
   // Add dynamic domain keywords for any industry
   const dynamicEntries = extractDynamicKeywords(jobDescription, capturedLower);
   const guessed = new Set(dynamicEntries.map((e) => e.term));
-  candidates.push(...dynamicEntries);
+  candidates.push(...dynamicEntries, ...askedFor(jobDescription, capturedLower));
 
   const keywords: ExtractedKeyword[] = candidates.map((entry) => {
     const termsToCheck = [entry.term, ...(entry.aliases || [])];
@@ -595,10 +768,12 @@ export function analyzeResumeAgainstJD(
     const importance = detectImportance(jobDescription, termsToCheck);
     const contextSnippet = extractContextSnippet(jobDescription, termsToCheck);
 
+    const loose = entry.category === 'domain' || entry.category === 'soft';
     let resumeCount = 0;
     const matchedLocations: string[] = [];
     for (const sec of sections) {
-      const c = termsToCheck.reduce((s, t) => s + countOccurrences(sec.text, t), 0);
+      const exact = termsToCheck.reduce((s, t) => s + countOccurrences(sec.text, t), 0);
+      const c = exact || Number(loose && termsToCheck.some((t) => mentionsPhrase(sec.text, t)));
       if (c > 0) {
         resumeCount += c;
         matchedLocations.push(sec.label);
@@ -617,6 +792,20 @@ export function analyzeResumeAgainstJD(
       contextSnippet,
     };
   });
+
+  // "SAP or QuickBooks": someone with one of them isn't missing the other.
+  for (const kw of keywords) {
+    if (kw.presentInResume) continue;
+    const covered = keywords.some(
+      (other) =>
+        other.presentInResume &&
+        new RegExp(
+          `(?<![\\w])(${escapeRegex(kw.term)}(,? or |/)${escapeRegex(other.term)}|${escapeRegex(other.term)}(,? or |/)${escapeRegex(kw.term)})(?![\\w])`,
+          'i'
+        ).test(jobDescription)
+    );
+    if (covered) kw.importance = 'bonus';
+  }
 
   // Sort keywords: missing required first, then missing preferred, then matched
   const impWeight = { required: 3, preferred: 2, bonus: 1 };
@@ -681,12 +870,15 @@ export function analyzeResumeAgainstJD(
   );
 
   // 1. Summary enhancement if top missing required keywords exist and summary doesn't mention target role
-  const topMissing = missingKeywords.slice(0, 3).map((k) => k.term);
+  const summaryKeywords = missingKeywords.filter((k) => !CREDENTIAL_RE.test(k.term)).slice(0, 3);
+  const topMissing = summaryKeywords.map((k) => k.term);
   if (topMissing.length > 0 && resume.summary.trim().length > 0) {
     const summaryId = 'sug-summary-tailor';
     const cleanRole = splitJobTitle(jobTitle).role;
     const baseSummary = resume.summary.trim().replace(/\.$/, '');
-    const tailoredSummary = `${baseSummary}. Experience includes ${topMissing.join(', ')}.`;
+    const named = summaryKeywords.map((k) => (k.category === 'domain' || k.category === 'soft' ? inSentence(k.term) : k.term));
+    const list = named.length > 1 ? `${named.slice(0, -1).join(', ')} and ${named.at(-1)}` : named[0];
+    const tailoredSummary = `${baseSummary}. Experience includes ${list}.`;
     if (resume.summary !== tailoredSummary) {
       suggestions.push({
         id: summaryId,
@@ -694,9 +886,9 @@ export function analyzeResumeAgainstJD(
         keyword: topMissing[0],
         category: 'domain',
         importance: 'required',
-        impactScore: missingKeywords.slice(0, 3).reduce((sum, k) => sum + impactOf(k), 0),
+        impactScore: summaryKeywords.reduce((sum, k) => sum + impactOf(k), 0),
         reason: `Aligns your opening summary with the "${cleanRole}" role and surfaces ${topMissing.join(', ')} above the fold.`,
-        contextSnippet: missingKeywords[0]?.contextSnippet || '',
+        contextSnippet: summaryKeywords[0]?.contextSnippet || '',
         targetLabel: 'Professional Summary',
         beforeText: resume.summary,
         afterText: tailoredSummary,
@@ -733,13 +925,13 @@ export function analyzeResumeAgainstJD(
     }
 
     // Also offer a contextual bullet rewrite for high-value keywords if an unused bullet fits
-    if (resume.experience.length > 0 && (kw.importance === 'required' || kw.category === 'soft' || kw.category === 'domain')) {
+    if (!CREDENTIAL_RE.test(kw.term) && resume.experience.length > 0 && (kw.importance === 'required' || kw.category === 'soft' || kw.category === 'domain')) {
       let bestBullet: { expId: string; expLabel: string; bulletId: string; text: string; score: number } | null = null;
 
       for (const exp of resume.experience) {
         for (const b of exp.bullets) {
           if (usedBulletIds.has(b.id)) continue;
-          const s = scoreBulletAffinity(b.text, kw.term, kw.category);
+          const s = scoreBulletAffinity(b.text, kw.term, kw.category, kw.contextSnippet);
           if (!bestBullet || s > bestBullet.score) {
             bestBullet = {
               expId: exp.id,
@@ -752,7 +944,7 @@ export function analyzeResumeAgainstJD(
         }
       }
 
-      if (bestBullet && bestBullet.score > 0) {
+      if (bestBullet && bestBullet.score >= MIN_AFFINITY) {
         usedBulletIds.add(bestBullet.bulletId);
         const bulletSugId = `sug-bullet-${kw.id}-${bestBullet.bulletId}`;
         suggestions.push({

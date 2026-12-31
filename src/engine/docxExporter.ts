@@ -160,8 +160,9 @@ export async function downloadResumeDocx(resume: ResumeData, accentHex = '#4f46e
         new Paragraph({
           children: [
             new TextRun({ text: edu.degree, bold: true, size: 20 }),
-            new TextRun({ text: edu.school ? ` — ${edu.school}` : '', size: 20 }),
+            new TextRun({ text: edu.school ? `${edu.degree ? ' — ' : ''}${edu.school}` : '', size: 20 }),
             new TextRun({ text: edu.year ? ` (${edu.year})` : '', size: 18, color: '64748B' }),
+            ...(edu.details ? [new TextRun({ text: edu.details, size: 18, break: 1 })] : []),
           ],
           spacing: { after: 50 },
         })
