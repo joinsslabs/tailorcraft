@@ -13,7 +13,7 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     id: 'swe-fullstack',
     label: 'Senior Full-Stack Engineer',
     roleTag: 'Engineering',
-    jobDescription: `Senior Full-Stack Software Engineer — Cloud Platform
+    jobDescription: `Senior Full-Stack Software Engineer, Cloud Platform
 
 About the Role:
 We are looking for a Senior Full-Stack Engineer to architect and scale our real-time developer analytics platform. You will collaborate closely with Product Management and Design to ship low-latency, resilient web applications.
@@ -121,7 +121,7 @@ Preferred Qualifications:
     id: 'pm-growth',
     label: 'Senior Product Manager',
     roleTag: 'Product',
-    jobDescription: `Senior Product Manager — B2B SaaS Growth & Activation
+    jobDescription: `Senior Product Manager, B2B SaaS Growth & Activation
 
 About the Role:
 We are seeking a data-driven Senior Product Manager to own our self-serve onboarding, activation, and monetization funnel. You will define the product roadmap and partner with Engineering, Design, and Go-To-Market teams.
@@ -206,7 +206,7 @@ Preferred Qualifications:
     id: 'devops-cloud',
     label: 'Senior Cloud DevOps Engineer',
     roleTag: 'Cloud DevOps',
-    jobDescription: `Senior Cloud DevOps Engineer — Multi-Region Infrastructure
+    jobDescription: `Senior Cloud DevOps Engineer, Multi-Region Infrastructure
 
 About the Role:
 We are hiring a Senior Cloud DevOps Engineer to automate our AWS infrastructure, harden CI/CD pipelines, and scale containerized workloads on Kubernetes.
@@ -348,7 +348,7 @@ Preferred Qualifications:
     id: 'data-eng',
     label: 'Senior Data Engineer',
     roleTag: 'Data Engineering',
-    jobDescription: `Senior Data Engineer — Analytics & Streaming Platform
+    jobDescription: `Senior Data Engineer, Analytics & Streaming Platform
 
 About the Role:
 We are looking for a Senior Data Engineer to architect scalable batch and real-time data pipelines powering product analytics and machine learning.
@@ -418,7 +418,7 @@ Preferred Qualifications:
     id: 'backend-swe',
     label: 'Senior Backend Engineer',
     roleTag: 'Backend SWE',
-    jobDescription: `Senior Backend Software Engineer — Core Distributed Systems
+    jobDescription: `Senior Backend Software Engineer, Core Distributed Systems
 
 About the Role:
 Join our Core Infrastructure team to design high-throughput, low-latency Microservices handling millions of API requests per minute.
@@ -488,7 +488,7 @@ Preferred Qualifications:
     id: 'ai-ml-eng',
     label: 'Senior AI / ML Engineer',
     roleTag: 'AI / ML',
-    jobDescription: `Senior AI / ML Engineer — Applied LLM & RAG Systems
+    jobDescription: `Senior AI / ML Engineer, Applied LLM & RAG Systems
 
 About the Role:
 We are seeking a Senior AI / ML Engineer to build production RAG pipelines, agentic workflows, and model evaluation frameworks.

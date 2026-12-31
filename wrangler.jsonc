@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "applysharp",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-10-01",
+  // Outbound fetches of user-supplied job links may only reach the public internet.
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Pages go through the worker so it can put the chosen theme in them.
+    "run_worker_first": ["/api/*", "/", "/app", "/signin", "/admin"]
+  },
+  // No database_id: wrangler creates and links the database on first deploy.
+  "d1_databases": [{ "binding": "DB", "database_name": "applysharp", "migrations_dir": "migrations" }],
+  "vars": {
+    // Comma-separated accounts that have Pro without subscribing.
+    "PRO_EMAILS": "raphael@joinsslabs.com",
+    // Owns the /admin section and can invite other admins there.
+    "OWNER_EMAIL": "raphael@joinsslabs.com",
+    // Paystack plan that grants Pro (PLN_...). Price and interval are read from the plan.
+    "PAYSTACK_PLAN_CODE": "",
+    // Sender for sign-in codes; its domain must be verified in Resend.
+    "EMAIL_FROM": "ApplySharp <hello@joinsslabs.com>"
+  },
+  "triggers": { "crons": ["17 3 * * *"] },
+  "observability": { "enabled": true }
+  // Secrets (wrangler secret put): RESEND_API_KEY, PAYSTACK_SECRET_KEY
+}

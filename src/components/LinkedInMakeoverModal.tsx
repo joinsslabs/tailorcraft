@@ -10,6 +10,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import type { AnalysisResult, ResumeData } from '../types';
+import { Modal } from './Modal';
 import { analyzeLinkedInProfile } from '../engine/linkedinAnalyzer';
 
 interface LinkedInMakeoverModalProps {
@@ -42,8 +43,12 @@ export const LinkedInMakeoverModal: React.FC<LinkedInMakeoverModalProps> = ({
   );
 
   const copy = async (text: string, label: string) => {
-    await navigator.clipboard.writeText(text);
-    onNotify(`Copied LinkedIn ${label} to clipboard`);
+    try {
+      await navigator.clipboard.writeText(text);
+      onNotify(`Copied LinkedIn ${label}`);
+    } catch {
+      onNotify('Your browser blocked clipboard access.');
+    }
   };
 
   const initials = (resume.name || 'YN')
@@ -59,8 +64,7 @@ export const LinkedInMakeoverModal: React.FC<LinkedInMakeoverModalProps> = ({
   const hasFold = about.length > 210;
 
   return (
-    <div className="modal-backdrop no-print" onClick={onClose}>
-      <div className="modal-card modal-linkedin" onClick={(e) => e.stopPropagation()}>
+    <Modal label="LinkedIn profile makeover" className="modal-linkedin" onClose={onClose}>
         <div className="modal-header">
           <div className="modal-title-wrap">
             <UserCheck size={19} color="#0a66c2" />
@@ -69,7 +73,7 @@ export const LinkedInMakeoverModal: React.FC<LinkedInMakeoverModalProps> = ({
               {live.score}/100 Score
             </span>
           </div>
-          <button type="button" className="btn-icon-close" onClick={onClose}>
+          <button type="button" className="btn-icon-close" aria-label="Close" onClick={onClose}>
             <X size={16} />
           </button>
         </div>
@@ -192,7 +196,7 @@ export const LinkedInMakeoverModal: React.FC<LinkedInMakeoverModalProps> = ({
                 <p className="li-headline-preview">{headline}</p>
                 <div className="li-loc">
                   <MapPin size={12} />
-                  <span>{resume.location || 'United States'} • 500+ connections</span>
+                  <span>{resume.location || 'Your location'}</span>
                 </div>
                 <div className="li-cta-row">
                   <span className="li-pill-primary">Open to work</span>
@@ -225,7 +229,6 @@ export const LinkedInMakeoverModal: React.FC<LinkedInMakeoverModalProps> = ({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

@@ -1,24 +1,14 @@
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.mjs?url';
-import mammoth from 'mammoth';
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { ResumeData } from '../types';
-import { parseRawResumeText } from './resumeParser';
+import { normalizeResume, parseRawResumeText } from './resumeParser';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 async function extractTextFromPdf(file: File): Promise<string> {
-  const arrayBuffer = await file.arrayBuffer();
-  let pdf;
-  try {
-    pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-  } catch {
-    // Fallback without external worker if worker script fails to load
-    pdf = await pdfjsLib.getDocument({
-      data: arrayBuffer,
-      useWorkerFetch: false,
-      isEvalSupported: false,
-    } as Parameters<typeof pdfjsLib.getDocument>[0]).promise;
-  }
+  // Loaded on demand: most visits never open a PDF.
+  const pdfjsLib = await import('pdfjs-dist');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
   const pages: string[] = [];
 
   for (let i = 1; i <= pdf.numPages; i++) {
@@ -73,6 +63,7 @@ async function extractTextFromPdf(file: File): Promise<string> {
 
 async function extractTextFromDocx(file: File): Promise<string> {
   const arrayBuffer = await file.arrayBuffer();
+  const { default: mammoth } = await import('mammoth');
   const result = await mammoth.extractRawText({ arrayBuffer });
   return result.value || '';
 }
@@ -80,15 +71,23 @@ async function extractTextFromDocx(file: File): Promise<string> {
 export async function parseUploadedResumeFile(
   file: File
 ): Promise<{ resume: ResumeData; rawText: string }> {
+  if (file.size > MAX_FILE_BYTES) {
+    throw new Error('That file is over 10 MB. Export a smaller version and try again.');
+  }
   const ext = file.name.split('.').pop()?.toLowerCase() || '';
 
   if (ext === 'json') {
     const text = await file.text();
-    const parsed = JSON.parse(text) as ResumeData;
-    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.experience)) {
-      throw new Error('Invalid TailorCraft JSON resume file.');
+    let parsed: { experience?: unknown } | null = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      // reported below
     }
-    return { resume: parsed, rawText: text };
+    if (!parsed || !Array.isArray(parsed.experience)) {
+      throw new Error('This is not a ApplySharp resume backup (.json).');
+    }
+    return { resume: normalizeResume(parsed), rawText: text };
   }
 
   let rawText = '';

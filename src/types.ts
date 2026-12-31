@@ -140,6 +140,27 @@ export interface SavedSession {
   accentColor: string;
 }
 
+/** Answers most application forms ask for, kept in this browser. */
+export interface ApplicantDetails {
+  authorized: '' | 'Yes' | 'No';
+  sponsorship: '' | 'Yes' | 'No';
+  notice: string;
+  salary: string;
+}
+
+/** One application being prepared with the apply assistant. */
+export interface Preparation {
+  jobId: string;
+  /** Missing skills the person confirmed they have. */
+  confirmed: string[];
+  /** Null until edited, so it keeps following the resume. */
+  coverLetter: string | null;
+  answers: { question: string; answer: string }[];
+  /** Kept per application because the answer depends on the job's country. */
+  authorized: ApplicantDetails['authorized'];
+  sponsorship: ApplicantDetails['sponsorship'];
+}
+
 export interface AISettings {
   provider: 'groq' | 'openrouter' | 'ollama' | 'gemini' | 'openai';
   apiKey: string;

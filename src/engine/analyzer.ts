@@ -18,7 +18,7 @@ interface TaxonomyEntry {
 
 const TAXONOMY: TaxonomyEntry[] = [
   // Technical / Languages / Frameworks
-  { term: 'TypeScript', aliases: ['ts'], category: 'technical' },
+  { term: 'TypeScript', aliases: [], category: 'technical' },
   { term: 'JavaScript', aliases: ['js', 'es6'], category: 'technical' },
   { term: 'React', aliases: ['reactjs', 'react.js'], category: 'technical' },
   { term: 'Next.js', aliases: ['nextjs'], category: 'technical' },
@@ -82,7 +82,7 @@ const TAXONOMY: TaxonomyEntry[] = [
 
   // Domain / Product / Security / Process
   { term: 'Observability', category: 'domain' },
-  { term: 'SLOs', aliases: ['slo', 'sli', 'slas', 'sla'], category: 'domain' },
+  { term: 'SLOs', aliases: ['slo', 'sli', 'service level objectives'], category: 'domain' },
   { term: 'Incident Response', aliases: ['on-call', 'postmortem'], category: 'domain' },
   { term: 'Data Pipelines', aliases: ['etl', 'elt', 'data modeling'], category: 'domain' },
   { term: 'Data Governance', aliases: ['data quality'], category: 'domain' },
@@ -95,7 +95,7 @@ const TAXONOMY: TaxonomyEntry[] = [
   { term: 'B2B SaaS', aliases: ['saas'], category: 'domain' },
   { term: 'PLG', aliases: ['product-led growth'], category: 'domain' },
   { term: 'A/B Testing', aliases: ['experimentation'], category: 'domain' },
-  { term: 'Funnel Analytics', aliases: ['activation', 'retention'], category: 'domain' },
+  { term: 'Funnel Analytics', aliases: ['funnel analysis', 'conversion funnel'], category: 'domain' },
   { term: 'Net Revenue Retention', aliases: ['nrr'], category: 'domain' },
   { term: 'Product Roadmap', aliases: ['roadmap'], category: 'domain' },
   { term: 'User Research', aliases: ['customer discovery'], category: 'domain' },
@@ -103,7 +103,7 @@ const TAXONOMY: TaxonomyEntry[] = [
   { term: 'Agile', aliases: ['scrum'], category: 'domain' },
   { term: 'Pricing & Packaging', aliases: ['monetization'], category: 'domain' },
   { term: 'AI-assisted workflows', aliases: ['ai workflows', 'llm'], category: 'domain' },
-  { term: 'Real-time streaming', aliases: ['real-time'], category: 'domain' },
+  { term: 'Real-time streaming', aliases: ['streaming data', 'real-time data'], category: 'domain' },
 
   // Soft Skills & Leadership
   { term: 'Cross-functional communication', aliases: ['cross-functional', 'cross functional'], category: 'soft' },
@@ -117,6 +117,159 @@ const TAXONOMY: TaxonomyEntry[] = [
   { term: 'Scale', aliases: ['scaled', 'scaling'], category: 'action' },
   { term: 'Optimize', aliases: ['optimizing', 'optimized'], category: 'action' },
   { term: 'Prioritize', aliases: ['prioritizing', 'prioritized'], category: 'action' },
+
+  // Other careers
+  { term: 'Registered Nurse', aliases: ['rn'], category: 'domain' },
+  { term: 'Patient Care', aliases: ['patient-centered care', 'direct patient care'], category: 'domain' },
+  { term: 'Medication Administration', aliases: ['administering medications', 'administer medications'], category: 'domain' },
+  { term: 'Electronic Health Records', aliases: ['ehr', 'emr', 'electronic medical records', 'epic systems'], category: 'domain' },
+  { term: 'Triage', category: 'domain' },
+  { term: 'Care Coordination', aliases: ['care planning', 'care plans', 'care plan'], category: 'domain' },
+  { term: 'Case Management', category: 'domain' },
+  { term: 'Patient Education', category: 'domain' },
+  { term: 'BLS', aliases: ['basic life support'], category: 'domain' },
+  { term: 'ACLS', category: 'domain' },
+  { term: 'CPR', category: 'domain' },
+  { term: 'HIPAA', category: 'domain' },
+  { term: 'Infection Control', aliases: ['infection prevention'], category: 'domain' },
+  { term: 'Telehealth', aliases: ['telemedicine'], category: 'domain' },
+  { term: 'Clinical Documentation', aliases: ['charting'], category: 'domain' },
+  { term: 'Mental Health', aliases: ['behavioral health'], category: 'domain' },
+  { term: 'Medical Terminology', category: 'domain' },
+  { term: 'Medical Billing', aliases: ['medical coding', 'icd-10'], category: 'domain' },
+  { term: 'Bookkeeping', category: 'domain' },
+  { term: 'Accounts Payable', aliases: ['a/p'], category: 'domain' },
+  { term: 'Accounts Receivable', aliases: ['a/r'], category: 'domain' },
+  { term: 'Bank Reconciliation', aliases: ['reconciliations', 'account reconciliation'], category: 'domain' },
+  { term: 'Month-end Close', aliases: ['month end close', 'month-end'], category: 'domain' },
+  { term: 'Financial Reporting', aliases: ['financial statements'], category: 'domain' },
+  { term: 'Financial Modeling', aliases: ['financial modelling'], category: 'domain' },
+  { term: 'Budgeting', aliases: ['budgets'], category: 'domain' },
+  { term: 'Forecasting', aliases: ['forecasts'], category: 'domain' },
+  { term: 'Auditing', aliases: ['internal audit', 'audits'], category: 'domain' },
+  { term: 'GAAP', aliases: ['us gaap'], category: 'domain' },
+  { term: 'IFRS', category: 'domain' },
+  { term: 'Tax Compliance', aliases: ['tax returns', 'tax preparation'], category: 'domain' },
+  { term: 'Payroll', category: 'domain' },
+  { term: 'Risk Management', category: 'domain' },
+  { term: 'Regulatory Compliance', category: 'domain' },
+  { term: 'KYC', aliases: ['aml', 'anti-money laundering'], category: 'domain' },
+  { term: 'Underwriting', category: 'domain' },
+  { term: 'SEO', aliases: ['search engine optimization'], category: 'domain' },
+  { term: 'SEM', aliases: ['ppc', 'paid search'], category: 'domain' },
+  { term: 'Content Marketing', aliases: ['content strategy'], category: 'domain' },
+  { term: 'Copywriting', category: 'domain' },
+  { term: 'Email Marketing', category: 'domain' },
+  { term: 'Social Media Management', aliases: ['social media'], category: 'domain' },
+  { term: 'Brand Strategy', aliases: ['brand management'], category: 'domain' },
+  { term: 'Paid Media', aliases: ['paid social'], category: 'domain' },
+  { term: 'Lead Generation', aliases: ['demand generation', 'lead gen'], category: 'domain' },
+  { term: 'Marketing Automation', category: 'domain' },
+  { term: 'Event Planning', aliases: ['event management'], category: 'domain' },
+  { term: 'Public Relations', aliases: ['media relations'], category: 'domain' },
+  { term: 'Market Research', category: 'domain' },
+  { term: 'Account Management', category: 'domain' },
+  { term: 'Business Development', category: 'domain' },
+  { term: 'Cold Calling', aliases: ['cold outreach', 'prospecting'], category: 'domain' },
+  { term: 'Sales Pipeline', aliases: ['pipeline management'], category: 'domain' },
+  { term: 'Contract Negotiation', aliases: ['negotiation'], category: 'domain' },
+  { term: 'Customer Service', aliases: ['customer support'], category: 'domain' },
+  { term: 'Customer Success', category: 'domain' },
+  { term: 'Conflict Resolution', aliases: ['de-escalation'], category: 'domain' },
+  { term: 'Recruiting', aliases: ['talent acquisition', 'sourcing candidates'], category: 'domain' },
+  { term: 'Employee Relations', category: 'domain' },
+  { term: 'Performance Management', category: 'domain' },
+  { term: 'Benefits Administration', category: 'domain' },
+  { term: 'Labor Law', aliases: ['employment law'], category: 'domain' },
+  { term: 'Project Management', category: 'domain' },
+  { term: 'Program Management', category: 'domain' },
+  { term: 'Change Management', category: 'domain' },
+  { term: 'Process Improvement', aliases: ['continuous improvement'], category: 'domain' },
+  { term: 'Lean Six Sigma', aliases: ['six sigma'], category: 'domain' },
+  { term: 'Quality Assurance', aliases: ['quality control'], category: 'domain' },
+  { term: 'Supply Chain', aliases: ['supply chain management'], category: 'domain' },
+  { term: 'Procurement', aliases: ['purchasing'], category: 'domain' },
+  { term: 'Inventory Management', aliases: ['inventory control'], category: 'domain' },
+  { term: 'Logistics', category: 'domain' },
+  { term: 'Vendor Management', category: 'domain' },
+  { term: 'Health and Safety', aliases: ['osha', 'workplace safety'], category: 'domain' },
+  { term: 'Preventive Maintenance', category: 'domain' },
+  { term: 'Blueprint Reading', aliases: ['reading blueprints'], category: 'domain' },
+  { term: 'Curriculum Development', aliases: ['curriculum design'], category: 'domain' },
+  { term: 'Lesson Planning', aliases: ['lesson plans'], category: 'domain' },
+  { term: 'Classroom Management', category: 'domain' },
+  { term: 'Instructional Design', category: 'domain' },
+  { term: 'Special Education', category: 'domain' },
+  { term: 'Student Assessment', category: 'domain' },
+  { term: 'Legal Research', category: 'domain' },
+  { term: 'Contract Drafting', aliases: ['drafting contracts'], category: 'domain' },
+  { term: 'Litigation', category: 'domain' },
+  { term: 'Calendar Management', aliases: ['scheduling'], category: 'domain' },
+  { term: 'Data Entry', category: 'domain' },
+  { term: 'Travel Arrangements', aliases: ['travel coordination'], category: 'domain' },
+  { term: 'Technical Writing', aliases: ['technical documentation'], category: 'domain' },
+  { term: 'Data Analysis', aliases: ['data analytics'], category: 'domain' },
+  { term: 'Data Visualization', aliases: ['data visualisation'], category: 'domain' },
+  { term: 'Machine Learning', category: 'domain' },
+  { term: 'User Experience', aliases: ['ux design', 'ux', 'ui/ux'], category: 'domain' },
+  { term: 'Wireframing', aliases: ['wireframes', 'prototyping'], category: 'domain' },
+  { term: 'Typography', category: 'domain' },
+  { term: 'Food Safety', aliases: ['servsafe'], category: 'domain' },
+  { term: 'Security Clearance', category: 'domain' },
+  { term: 'Excel', aliases: ['microsoft excel', 'ms excel'], category: 'tools' },
+  { term: 'Google Sheets', category: 'tools' },
+  { term: 'PowerPoint', category: 'tools' },
+  { term: 'Microsoft Office', aliases: ['ms office', 'office 365', 'microsoft 365'], category: 'tools' },
+  { term: 'Google Workspace', aliases: ['g suite'], category: 'tools' },
+  { term: 'Salesforce', category: 'tools' },
+  { term: 'HubSpot', category: 'tools' },
+  { term: 'Zendesk', category: 'tools' },
+  { term: 'Intercom', category: 'tools' },
+  { term: 'QuickBooks', category: 'tools' },
+  { term: 'Xero', category: 'tools' },
+  { term: 'NetSuite', category: 'tools' },
+  { term: 'SAP', category: 'tools' },
+  { term: 'Workday', category: 'tools' },
+  { term: 'Google Analytics', aliases: ['ga4'], category: 'tools' },
+  { term: 'Google Ads', category: 'tools' },
+  { term: 'Meta Ads', aliases: ['facebook ads'], category: 'tools' },
+  { term: 'Mailchimp', category: 'tools' },
+  { term: 'Marketo', category: 'tools' },
+  { term: 'WordPress', category: 'tools' },
+  { term: 'Shopify', category: 'tools' },
+  { term: 'Tableau', category: 'tools' },
+  { term: 'Power BI', aliases: ['powerbi'], category: 'tools' },
+  { term: 'Looker', category: 'tools' },
+  { term: 'Notion', category: 'tools' },
+  { term: 'Asana', category: 'tools' },
+  { term: 'Trello', category: 'tools' },
+  { term: 'Photoshop', category: 'tools' },
+  { term: 'Illustrator', category: 'tools' },
+  { term: 'InDesign', category: 'tools' },
+  { term: 'Premiere Pro', category: 'tools' },
+  { term: 'Canva', category: 'tools' },
+  { term: 'AutoCAD', category: 'tools' },
+  { term: 'SolidWorks', category: 'tools' },
+  { term: 'Revit', category: 'tools' },
+  { term: 'Databricks', category: 'tools' },
+  { term: 'C++', category: 'technical' },
+  { term: 'PHP', category: 'technical' },
+  { term: 'Laravel', category: 'technical' },
+  { term: 'Ruby on Rails', aliases: ['rails'], category: 'technical' },
+  { term: 'Ruby', category: 'technical' },
+  { term: 'Django', category: 'technical' },
+  { term: 'Angular', category: 'technical' },
+  { term: 'Vue.js', aliases: ['vue', 'vuejs'], category: 'technical' },
+  { term: 'Svelte', category: 'technical' },
+  { term: 'Swift', category: 'technical' },
+  { term: 'Kotlin', category: 'technical' },
+  { term: 'Flutter', category: 'technical' },
+  { term: 'React Native', category: 'technical' },
+  { term: 'Spring Boot', category: 'technical' },
+  { term: 'Scala', category: 'technical' },
+  { term: 'pandas', category: 'technical' },
+  { term: 'TensorFlow', category: 'technical' },
+  { term: 'Elasticsearch', category: 'technical' },
 ];
 
 const STOP_WORDS = new Set([
@@ -128,25 +281,47 @@ const STOP_WORDS = new Set([
   'using', 'such', 'into', 'across', 'closely', 'own', 'ship', 'shipping', 'excellent',
 ]);
 
+const TITLE_WORDS = new Set([
+  'senior', 'junior', 'staff', 'lead', 'principal', 'head', 'director', 'manager', 'engineer',
+  'developer', 'designer', 'analyst', 'architect', 'specialist', 'coordinator', 'responsibilities',
+  'requirements', 'nice', 'must', 'what', 'who', 'why', 'how', 'original', 'job', 'link', 'apply',
+  'company', 'benefits', 'location', 'remote', 'full', 'stack', 'part', 'time',
+]);
+
 function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function countOccurrences(haystack: string, needle: string): number {
-  const escaped = escapeRegex(needle.toLowerCase());
-  const pattern = new RegExp(`(?:^|[^a-z0-9+#.])${escaped}(?=$|[^a-z0-9+#.])`, 'gi');
+  // "Go" is also an everyday verb, so only the capitalised, unhyphenated word counts.
+  const pattern =
+    needle === 'Go'
+      ? /(?<![\w+#.-])Go(?![\w+#-]|\.\w)/g
+      : // A full stop ends a term ("...and Redis.") unless it continues into another word ("node.js").
+        new RegExp(`(?<![a-z0-9+#.])${escapeRegex(needle)}(?![a-z0-9+#]|\\.[a-z0-9])`, 'gi');
   const matches = haystack.match(pattern);
   return matches ? matches.length : 0;
+}
+
+/** Splits "Role — Company" without breaking hyphenated words such as "Full-Stack". */
+export function splitJobTitle(jobTitle: string): { role: string; company: string } {
+  // Our own listings use an em dash, and the role itself may contain " - ".
+  const dash = jobTitle.lastIndexOf(' — ');
+  if (dash > 0) {
+    return { role: jobTitle.slice(0, dash).trim(), company: jobTitle.slice(dash + 3).trim() };
+  }
+  const [role = '', company = ''] = jobTitle.split(/\s+[–|-]\s+/);
+  return { role: role.trim(), company: company.trim() };
 }
 
 function detectJobTitle(jd: string): string {
   const lines = jd
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter(Boolean);
+    .filter((l) => l && !/^(original job link:|https?:\/\/)/i.test(l));
   if (lines.length === 0) return 'Target Role';
   const first = lines[0].replace(/^(job title|role|position)\s*:\s*/i, '');
-  return first.length > 68 ? first.slice(0, 65) + '...' : first;
+  return first.length > 140 ? first.slice(0, 137) + '...' : first;
 }
 
 function extractContextSnippet(jd: string, terms: string[]): string {
@@ -156,9 +331,8 @@ function extractContextSnippet(jd: string, terms: string[]): string {
     .filter((l) => l.length > 10);
 
   for (const line of lines) {
-    const lower = line.toLowerCase();
     for (const t of terms) {
-      if (countOccurrences(lower, t) > 0) {
+      if (countOccurrences(line, t) > 0) {
         return line.length > 140 ? line.slice(0, 137) + '...' : line;
       }
     }
@@ -172,7 +346,8 @@ function detectImportance(jd: string, terms: string[]): KeywordImportance {
   let bestImportance: KeywordImportance | null = null;
 
   for (const rawLine of lines) {
-    const line = rawLine.trim().toLowerCase();
+    const original = rawLine.trim();
+    const line = original.toLowerCase();
     if (!line) continue;
 
     if (
@@ -188,7 +363,7 @@ function detectImportance(jd: string, terms: string[]): KeywordImportance {
     }
 
     for (const t of terms) {
-      if (countOccurrences(line, t) > 0) {
+      if (countOccurrences(original, t) > 0) {
         if (currentSection === 'required') return 'required';
         bestImportance = currentSection;
       }
@@ -220,37 +395,84 @@ function getResumeSearchCorpus(resume: ResumeData) {
   return { sections, fullText };
 }
 
+/** Headings whose sections describe the employer or the package, not the skills wanted. */
+const OFF_TOPIC_HEADING =
+  /^(about (us|the company|our company)|who we are|our (story|values|mission|culture|benefits)|company (overview|description)|(what we offer|perks|benefits|compensation|salary|pay|total rewards)\b|equal opportunity|eeo|diversity|privacy|important notice|recruitment (scams?|fraud)|how to apply|disclaimer|our commitment)/i;
+const ON_TOPIC_HEADING =
+  /^(about (the|this) (role|job|position)|(key |core |main |your )?(responsibilities|requirements|qualifications|skills|duties)|what you|who you are|you (have|will|are)|must have|required|preferred|nice to have|minimum|basic|experience|the role|role|job (description|summary)|day to day)/i;
+
+function skillLines(jd: string): string[] {
+  let skip = false;
+  return jd
+    .split(/\r?\n/)
+    .slice(1) // The first line is the job title.
+    .filter((raw) => {
+      const line = raw.replace(/^[\s\-•*#]+/, '').trim();
+      if (line.length < 60) {
+        if (ON_TOPIC_HEADING.test(line)) skip = false;
+        else if (OFF_TOPIC_HEADING.test(line)) skip = true;
+      }
+      return !skip && line && !/equal opportunity|regardless of race|accommodation|base (pay|salary)/i.test(line);
+    });
+}
+
+const PLACE_WORDS = (() => {
+  const words = new Set(
+    'europe european asia africa african america american americas emea apac latam usa uk eu british english spanish french german states kingdom city york francisco california texas london berlin remote hybrid'.split(' ')
+  );
+  const names = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' });
+  for (let a = 65; a <= 90; a++) {
+    for (let b = 65; b <= 90; b++) {
+      names.of(String.fromCharCode(a, b))?.toLowerCase().split(/[\s-]+/).forEach((w) => w.length > 3 && words.add(w));
+    }
+  }
+  return words;
+})();
+
+const NOT_SKILLS = new Set(
+  'usd eur gbp cad aud pto eeo eoe hr ceo cto cfo coo vp est pst cst utc gmt am pm faq id url llc inc ltd plc asap tbd overview summary purpose description vacation vision dental medical insurance paid holiday bonus equity stock monday friday january february march april may june july august september october november december people organization employees candidates applicants fortune series to not no any all if in on is it as we our services service engineers engineering assist assessment evaluation pod teams marketing finance education retail delivery release high investigation silicon valley combinator wfh pin office word business administration computer science al ak az ar ca co ct de fl ga hi ia id il in ks ky la ma md me mi mn mo ms mt nc nd ne nh nj nm nv ny oh ok or pa ri sc sd tn tx ut va vt wa wi wv wy dc'.split(' ')
+);
+
+/**
+ * Finds named tools, certifications and acronyms the list above doesn't know. It only accepts what
+ * looks like a name in the middle of a sentence or list, since capitals elsewhere mean little.
+ */
 function extractDynamicKeywords(jd: string, alreadyCaptured: Set<string>): TaxonomyEntry[] {
-  const dynamic: TaxonomyEntry[] = [];
-  // Match multi-word Title Case / Acronym phrases or slash/hyphenated technical terms
-  const candidates = jd.match(/\b([A-Z][a-zA-Z0-9+#.-]{2,}(?:\s+[A-Z0-9][a-zA-Z0-9+#.-]{1,}){0,2})\b/g) || [];
+  const { role, company } = splitJobTitle(detectJobTitle(jd));
+  const ignored = new Set(
+    [...alreadyCaptured, role, company].flatMap((t) => t.toLowerCase().split(/[^a-z0-9+#]+/)).filter(Boolean)
+  );
+  const initials = company.split(/[\s.-]+/).map((w) => w[0]).join('').toLowerCase();
+  if (initials.length > 1) ignored.add(initials);
   const counts = new Map<string, number>();
 
-  for (const raw of candidates) {
-    const clean = raw.trim().replace(/[.,;:!?)]+$/, '');
-    const lower = clean.toLowerCase();
-    if (clean.length < 3 || STOP_WORDS.has(lower) || alreadyCaptured.has(lower)) continue;
-    // Skip generic sentence starters if single word and not acronym
-    if (!clean.includes(' ') && clean === clean[0].toUpperCase() + clean.slice(1).toLowerCase()) {
-      // Single capitalized word — only keep if it's repeated 2+ times or looks like tech/acronym
-      counts.set(clean, (counts.get(clean) || 0) + 1);
-    } else {
-      counts.set(clean, (counts.get(clean) || 0) + 2);
+  for (const line of skillLines(jd)) {
+    // Mostly-capitalised lines are headings.
+    const words = line.trim().split(/\s+/);
+    if (words.length > 1 && words.filter((w) => /^[A-Z]/.test(w)).length / words.length > 0.7 && !/[,;/]/.test(line)) continue;
+    for (const m of line.matchAll(/(?<![\w@/.])[A-Z][A-Za-z0-9+#]*(?:[.-][A-Za-z0-9+#]+)*(?: [A-Z][A-Za-z0-9+#]*(?:[.-][A-Za-z0-9+#]+)*){0,2}/g)) {
+      const term = m[0];
+      const parts = term.toLowerCase().split(/[\s.-]+/);
+      if (term.length < 2 || parts.some((w) => STOP_WORDS.has(w) || TITLE_WORDS.has(w) || PLACE_WORDS.has(w) || NOT_SKILLS.has(w) || ignored.has(w))) continue;
+      const named = /[A-Z].*[A-Z0-9+#]/.test(term.replace(/[ -].*/, '')); // An acronym or mixed case, such as "ICU" or "PyCharm".
+      const before = line.slice(0, m.index).trimEnd();
+      const startsSentence = !before || /[.!?:•*-]$/.test(before);
+      if (startsSentence && !named) continue;
+      if (/^(ai\b|u\.)/i.test(term)) continue;
+      counts.set(term, (counts.get(term) || 0) + (named || term.includes(' ') || /[,(/]$/.test(before) ? 2 : 1));
     }
   }
 
-  for (const [term, score] of counts.entries()) {
+  const terms = [...counts].filter(([, score]) => score >= 2).sort((a, b) => b[1] - a[1]).map(([t]) => t);
+  const kept: TaxonomyEntry[] = [];
+  for (const term of terms) {
     const lower = term.toLowerCase();
-    if (score < 2 || alreadyCaptured.has(lower)) continue;
-    if (/^(About|Required|Preferred|Qualifications|Senior|Staff|Lead|Principal|Manager|Engineer)$/i.test(term)) {
-      continue;
-    }
+    if (alreadyCaptured.has(lower) || kept.some((k) => k.term.toLowerCase().includes(lower) || lower.includes(k.term.toLowerCase()))) continue;
     alreadyCaptured.add(lower);
-    dynamic.push({ term, category: 'domain' });
-    if (dynamic.length >= 6) break;
+    kept.push({ term, category: 'domain' });
+    if (kept.length >= 6) break;
   }
-
-  return dynamic;
+  return kept;
 }
 
 function pickBestSkillGroup(resume: ResumeData, keyword: string, category: KeywordCategory) {
@@ -294,7 +516,6 @@ function pickBestSkillGroup(resume: ResumeData, keyword: string, category: Keywo
 
 function scoreBulletAffinity(bulletText: string, keyword: string, category: KeywordCategory): number {
   const lower = bulletText.toLowerCase();
-  const kwLower = keyword.toLowerCase();
   let score = 0;
 
   if (category === 'technical') {
@@ -316,65 +537,23 @@ function scoreBulletAffinity(bulletText: string, keyword: string, category: Keyw
   }
 
   // Prefer bullets that don't already mention the keyword
-  if (countOccurrences(lower, kwLower) > 0) return -100;
+  if (countOccurrences(bulletText, keyword) > 0) return -100;
   // Slightly prefer medium-length bullets so rewrites stay crisp
   if (bulletText.length > 45 && bulletText.length < 160) score += 2;
   return score;
 }
 
+/**
+ * Adds the keyword as a plain statement. It never invents an outcome: whether the
+ * claim is true is for the person accepting the suggestion to decide.
+ */
 function craftBulletRewrite(original: string, keyword: string, category: KeywordCategory): string {
   const trimmed = original.trim().replace(/\.$/, '');
-
-  if (category === 'soft') {
-    if (/mentorship/i.test(keyword) && !/mentor/i.test(trimmed)) {
-      return `${trimmed}, providing technical mentorship and architectural guidance to peers.`;
-    }
-    if (/cross-functional/i.test(keyword) && !/cross-functional/i.test(trimmed)) {
-      return `${trimmed} through close cross-functional collaboration with Product and Design.`;
-    }
-    return `${trimmed}, demonstrating strong ${keyword.toLowerCase()} across teams.`;
-  }
-
-  if (category === 'tools') {
-    if (/ci\/cd|github actions/i.test(keyword)) {
-      return `${trimmed}, automating deployments via ${keyword} pipelines to accelerate release velocity.`;
-    }
-    if (/playwright|jest|automated testing/i.test(keyword)) {
-      return `${trimmed}, backed by ${keyword} automated test suites to prevent production regressions.`;
-    }
-    if (/opentelemetry|datadog|observability/i.test(keyword)) {
-      return `${trimmed} with ${keyword} observability, cutting mean-time-to-detection on production issues.`;
-    }
-    if (/kubernetes|docker|terraform/i.test(keyword)) {
-      return `${trimmed} using ${keyword} for reproducible, zero-downtime infrastructure scaling.`;
-    }
-    return `${trimmed}, leveraging ${keyword} to streamline workflows and improve reliability.`;
-  }
-
-  if (category === 'technical') {
-    if (/graphql|redis|websockets/i.test(keyword)) {
-      return `${trimmed}, integrating ${keyword} to boost real-time responsiveness and throughput.`;
-    }
-    if (/core web vitals|web performance/i.test(keyword)) {
-      return `${trimmed}, measurably improving ${keyword} and overall frontend responsiveness.`;
-    }
-    if (/next\.js|tailwind/i.test(keyword)) {
-      return `${trimmed} using ${keyword} for fast, maintainable UI delivery.`;
-    }
-    return `${trimmed} utilizing ${keyword} in production.`;
-  }
-
-  // Domain
-  if (/a\/b testing|experimentation/i.test(keyword)) {
-    return `${trimmed}, validating impact through structured ${keyword} and cohort analysis.`;
-  }
-  if (/soc 2|rbac|sso/i.test(keyword)) {
-    return `${trimmed} while enforcing ${keyword} compliance and enterprise-grade access controls.`;
-  }
-  if (/net revenue retention|plg|funnel analytics/i.test(keyword)) {
-    return `${trimmed}, directly driving ${keyword} improvements across self-serve cohorts.`;
-  }
-  return `${trimmed}, aligning execution with ${keyword} best practices.`;
+  if (/mentorship/i.test(keyword)) return `${trimmed}, including technical mentorship of teammates.`;
+  if (/cross-functional/i.test(keyword)) return `${trimmed}, in close cross-functional collaboration.`;
+  if (category === 'soft') return `${trimmed}, with a focus on ${keyword.toLowerCase()}.`;
+  if (category === 'technical' || category === 'tools') return `${trimmed}, using ${keyword}.`;
+  return `${trimmed}, covering ${keyword}.`;
 }
 
 export function analyzeResumeAgainstJD(
@@ -404,6 +583,7 @@ export function analyzeResumeAgainstJD(
 
   // Add dynamic domain keywords for any industry
   const dynamicEntries = extractDynamicKeywords(jobDescription, capturedLower);
+  const guessed = new Set(dynamicEntries.map((e) => e.term));
   candidates.push(...dynamicEntries);
 
   const keywords: ExtractedKeyword[] = candidates.map((entry) => {
@@ -451,8 +631,15 @@ export function analyzeResumeAgainstJD(
   // Calculate weighted ATS score
   let totalWeight = 0;
   let matchedWeight = 0;
+  const weightOf = (kw: ExtractedKeyword) =>
+    // Employers screen for skills far more than for verbs.
+    // Terms outside our list are less certain.
+    kw.category === 'action' || guessed.has(kw.term) ? 0.5 : impWeight[kw.importance] * (kw.frequency > 1 ? 1.25 : 1);
+  /** Points this keyword really adds to the score. */
+  const impactOf = (kw: ExtractedKeyword) =>
+    Math.max(1, Math.round((weightOf(kw) / totalWeight) * 100));
   for (const kw of keywords) {
-    const w = impWeight[kw.importance] * (kw.frequency > 1 ? 1.25 : 1);
+    const w = weightOf(kw);
     totalWeight += w;
     if (kw.presentInResume) matchedWeight += w;
   }
@@ -497,9 +684,9 @@ export function analyzeResumeAgainstJD(
   const topMissing = missingKeywords.slice(0, 3).map((k) => k.term);
   if (topMissing.length > 0 && resume.summary.trim().length > 0) {
     const summaryId = 'sug-summary-tailor';
-    const cleanRole = jobTitle.split('—')[0].split('-')[0].trim();
+    const cleanRole = splitJobTitle(jobTitle).role;
     const baseSummary = resume.summary.trim().replace(/\.$/, '');
-    const tailoredSummary = `${baseSummary}, with hands-on focus on ${topMissing.join(', ')} aligned to ${cleanRole} initiatives.`;
+    const tailoredSummary = `${baseSummary}. Experience includes ${topMissing.join(', ')}.`;
     if (resume.summary !== tailoredSummary) {
       suggestions.push({
         id: summaryId,
@@ -507,7 +694,7 @@ export function analyzeResumeAgainstJD(
         keyword: topMissing[0],
         category: 'domain',
         importance: 'required',
-        impactScore: Math.min(8, topMissing.length * 3),
+        impactScore: missingKeywords.slice(0, 3).reduce((sum, k) => sum + impactOf(k), 0),
         reason: `Aligns your opening summary with the "${cleanRole}" role and surfaces ${topMissing.join(', ')} above the fold.`,
         contextSnippet: missingKeywords[0]?.contextSnippet || '',
         targetLabel: 'Professional Summary',
@@ -522,7 +709,7 @@ export function analyzeResumeAgainstJD(
   const usedBulletIds = new Set<string>();
 
   for (const kw of missingKeywords) {
-    const impact = kw.importance === 'required' ? 5 : 3;
+    const impact = impactOf(kw);
 
     // For technical & tools, offer a Skills addition
     if (kw.category === 'technical' || kw.category === 'tools' || kw.category === 'domain') {
@@ -574,7 +761,7 @@ export function analyzeResumeAgainstJD(
           keyword: kw.term,
           category: kw.category,
           importance: kw.importance,
-          impactScore: impact + 2,
+          impactScore: impact,
           reason: `Weaves "${kw.term}" into an existing achievement so ATS and recruiters see proof in context.`,
           contextSnippet: kw.contextSnippet,
           targetLabel: bestBullet.expLabel,
@@ -588,20 +775,21 @@ export function analyzeResumeAgainstJD(
     }
   }
 
-  // Also include previously accepted/rejected suggestions if they were resolved in this session?
-  // Note: once accepted, the keyword becomes `presentInResume: true`, so we keep pending ones here
-  // and let App.tsx maintain the resolved history cleanly.
-  const potentialScore = Math.min(
-    100,
-    atsScore + suggestions.reduce((sum, s) => sum + (s.status === 'pending' ? s.impactScore : 0), 0)
+  // Several suggestions can target one keyword, so count each keyword once.
+  const pendingTerms = new Set(
+    suggestions.filter((sug) => sug.status === 'pending').map((sug) => sug.keyword)
   );
+  const reachable = missingKeywords
+    .filter((k) => pendingTerms.has(k.term))
+    .reduce((sum, k) => sum + weightOf(k), matchedWeight);
+  const potentialScore = totalWeight === 0 ? 0 : Math.round((reachable / totalWeight) * 100);
 
   // Check if resumeText is empty
   if (!resumeText.trim()) {
     return {
       jobTitle,
       atsScore: 0,
-      potentialScore: Math.min(100, missingKeywords.length * 5),
+      potentialScore,
       totalKeywords: keywords.length,
       matchedCount: 0,
       missingCount: keywords.length,
@@ -651,7 +839,6 @@ export function rankMasterBullets(
   masterBullets: MasterBullet[],
   jobDescription: string
 ): Array<MasterBullet & { matchCount: number; matchedTerms: string[] }> {
-  const jdLower = jobDescription.toLowerCase();
   return masterBullets
     .map((mb) => {
       const words = Array.from(
@@ -662,7 +849,7 @@ export function rankMasterBullets(
             .filter((w) => w.length >= 3 && !STOP_WORDS.has(w))
         )
       );
-      const matchedTerms = words.filter((w) => countOccurrences(jdLower, w) > 0);
+      const matchedTerms = words.filter((w) => countOccurrences(jobDescription, w) > 0);
       return {
         ...mb,
         matchCount: matchedTerms.length,

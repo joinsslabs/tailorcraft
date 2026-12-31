@@ -1,17 +1,11 @@
-import {
-  Document,
-  HeadingLevel,
-  Packer,
-  Paragraph,
-  TextRun,
-  AlignmentType,
-  BorderStyle,
-} from 'docx';
+import type { Paragraph as DocxParagraph } from 'docx';
 import type { ResumeData } from '../types';
 
 export async function downloadResumeDocx(resume: ResumeData, accentHex = '#4f46e5') {
+  const { Document, HeadingLevel, Packer, Paragraph, TextRun, AlignmentType, BorderStyle } =
+    await import('docx');
   const cleanHex = accentHex.replace('#', '').toUpperCase();
-  const children: Paragraph[] = [];
+  const children: DocxParagraph[] = [];
 
   // Name
   children.push(
@@ -134,7 +128,7 @@ export async function downloadResumeDocx(resume: ResumeData, accentHex = '#4f46e
       for (const b of exp.bullets) {
         children.push(
           new Paragraph({
-            text: b.text,
+            children: [new TextRun({ text: b.text, size: 20, color: '1E293B' })],
             bullet: { level: 0 },
             spacing: { after: 40 },
           })
@@ -179,14 +173,17 @@ export async function downloadResumeDocx(resume: ResumeData, accentHex = '#4f46e
     sections: [{ properties: {}, children }],
   });
 
-  const blob = await Packer.toBlob(doc);
+  const safeName = (resume.name || 'Resume').replace(/[^\p{L}\p{N}]+/gu, '_');
+  saveBlob(await Packer.toBlob(doc), `${safeName}_Resume.docx`);
+}
+
+export function saveBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const safeName = (resume.name || 'Resume').replace(/[^a-z0-9]+/gi, '_');
   a.href = url;
-  a.download = `${safeName}_Tailored_Resume.docx`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

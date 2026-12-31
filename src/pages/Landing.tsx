@@ -1,0 +1,171 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { MatchDemo } from '../components/MatchDemo';
+import { Logo } from '../components/Logo';
+import { fetchPlan, formatPlan, type Plan, type User } from '../lib/account';
+import { navigate } from '../lib/router';
+
+const FREE = [
+  'Match score and missing keywords for any job',
+  'Accept, edit or reject every suggestion',
+  'Matching cover letter, recruiter message and interview prep',
+  'LinkedIn headline and About rewrite',
+  'PDF, Word, Markdown and plain text export',
+  'Application tracker',
+];
+const PRO = [
+  'Everything in Free',
+  'Search live job boards from your resume',
+  'Every result scored and ranked against you',
+  'Apply assistant that tailors your resume, letter and answers',
+  'Auto-fill button for application forms',
+];
+
+const FAQ: [string, string][] = [
+  [
+    'Where does my resume go?',
+    'It stays in your browser. Our server keeps your email address, your sign-in and your subscription status. If you switch on the optional AI rewrite, your resume text goes to the AI provider you choose, using your own key.',
+  ],
+  [
+    'Will this get me past every ATS?',
+    'No tool can promise that. The score shows how much of the job’s language appears in your resume. It isn’t a score from any employer’s system.',
+  ],
+  [
+    'Does it make things up?',
+    'The built-in suggestions add a keyword in plain words and never invent a number or a result. AI rewrites are told not to, but check them closely. You decide whether each one is true. Mark a skill “Never used” and it won’t come back.',
+  ],
+  [
+    'Can I cancel Pro?',
+    'Yes, from the account menu at any time. You keep Pro until the end of the period you’ve paid for.',
+  ],
+];
+
+function Go({ to, className, children }: { to: string; className: string; children: ReactNode }) {
+  return (
+    <a
+      href={to}
+      className={className}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+        e.preventDefault();
+        navigate(to);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+export function Landing({ user }: { user: User | null }) {
+  const [plan, setPlan] = useState<Plan | null>(null);
+  useEffect(() => {
+    fetchPlan().then(setPlan);
+  }, []);
+  const appPath = user ? '/app' : '/signin';
+
+  return (
+    <div className="landing">
+      <header className="site-nav">
+        <Go to="/" className="site-brand">
+          <Logo size={34} />
+        </Go>
+        <nav>
+          <a href="#how">How it works</a>
+          <a href="#pricing">Pricing</a>
+          <Go to={appPath} className="btn btn-outline">
+            {user ? 'Open app' : 'Sign in'}
+          </Go>
+        </nav>
+      </header>
+
+      <main>
+        <section className="hero">
+          <div className="hero-copy">
+            <h1>Send a sharper application.</h1>
+            <p>
+              Paste a job description. ApplySharp shows how well your resume matches and suggests
+              edits, one at a time. You keep only what’s true.
+            </p>
+            <Go to={appPath} className="btn btn-accent">
+              Check my resume
+            </Go>
+          </div>
+          <MatchDemo />
+        </section>
+
+        <section className="how" id="how">
+          <h2>From job post to ready-to-send</h2>
+          <div className="how-steps">
+            <article>
+              <h3>Compare</h3>
+              <p>
+                Upload a PDF or Word file and paste the job link or text. You see which required and
+                preferred keywords you already cover, and which you don’t.
+              </p>
+            </article>
+            <article>
+              <h3>Improve</h3>
+              <p>
+                Go through the suggestions with two keys: A to accept, R to reject. Each edit shows
+                the exact words that change, and you can undo it.
+              </p>
+            </article>
+            <article>
+              <h3>Apply</h3>
+              <p>
+                Check the one-page fit and the plain text an applicant system sees. Export to PDF or
+                Word with a cover letter in the same style.
+              </p>
+            </article>
+          </div>
+        </section>
+
+        <section className="pricing" id="pricing">
+          <h2>A better resume is free. Pro finds the jobs.</h2>
+          <div className="plans">
+            <article className="plan">
+              <h3>Free</h3>
+              <p className="plan-price">No card needed</p>
+              <ul>
+                {FREE.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+              <Go to={appPath} className="btn btn-outline">
+                {user ? 'Open app' : 'Create a free account'}
+              </Go>
+            </article>
+            <article className="plan plan-pro">
+              <h3>Pro</h3>
+              <p className="plan-price">{plan ? formatPlan(plan) : 'By subscription'}</p>
+              <ul>
+                {PRO.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+              <Go to={user ? '/app' : '/signin'} className="btn btn-accent">
+                {user?.pro ? 'Open app' : 'Get Pro'}
+              </Go>
+            </article>
+          </div>
+        </section>
+
+        <section className="faq">
+          <h2>Before you hand over your resume</h2>
+          <div>
+            {FAQ.map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      </main>
+
+      <footer className="site-footer">
+        <Logo size={28} />
+        <span>Made by Joinss Labs</span>
+      </footer>
+    </div>
+  );
+}

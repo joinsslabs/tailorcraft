@@ -1,4 +1,5 @@
 import type { AnalysisResult, ResumeData } from '../types';
+import { splitJobTitle } from './analyzer';
 
 export interface ApplicationKit {
   coverLetter: string;
@@ -10,42 +11,51 @@ export interface ApplicationKit {
   }[];
 }
 
+export const listOf = (items: string[]) =>
+  items.length < 2 ? (items[0] ?? '') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+
+/** Experience bullets, those mentioning the most of `terms` first. */
+export function relevantBullets(resume: ResumeData, terms: string[]) {
+  const wanted = terms.map((t) => t.toLowerCase());
+  return resume.experience
+    .flatMap((exp) => exp.bullets.map((b) => ({ role: exp.role, company: exp.company, text: b.text.trim() })))
+    .filter((b) => b.text)
+    .map((b) => ({ ...b, hits: wanted.filter((t) => b.text.toLowerCase().includes(t)).length }))
+    .sort((a, b) => b.hits - a.hits);
+}
+
 export function generateApplicationKit(
   resume: ResumeData,
   analysis: AnalysisResult
 ): ApplicationKit {
-  const roleParts = analysis.jobTitle.split(/\s*[—–-]\s*/);
-  const roleTitle = roleParts[0]?.trim() || 'this role';
-  const companyName = roleParts[1]?.trim() || 'your team';
+  const { role, company } = splitJobTitle(analysis.jobTitle);
+  const roleTitle = role || 'this role';
+  const companyName = company || 'your team';
 
   const matchedSkills = analysis.keywords
-    .filter((k) => k.presentInResume)
+    .filter((k) => k.presentInResume && k.category !== 'action' && k.category !== 'soft')
     .slice(0, 6)
     .map((k) => k.term);
 
-  const topBullets = resume.experience
-    .flatMap((exp) => exp.bullets.map((b) => ({ company: exp.company, text: b.text })))
-    .slice(0, 2);
+  const topBullets = relevantBullets(resume, matchedSkills).slice(0, 2);
 
   const firstExp = resume.experience[0];
 
   const coverLetter = `Dear Hiring Manager,
 
-I am excited to apply for the ${roleTitle} position${companyName !== 'your team' ? ` at ${companyName}` : ''}. With ${
+I would like to apply for the ${roleTitle} position${companyName !== 'your team' ? ` at ${companyName}` : ''}. With ${
     firstExp ? `my recent experience as ${firstExp.role} at ${firstExp.company}` : 'my background'
-  } and hands-on expertise in ${matchedSkills.slice(0, 4).join(', ') || 'delivering high-impact work'}, I am confident I can contribute immediately to your team's goals.
+  }${matchedSkills.length ? `, and my work with ${listOf(matchedSkills.slice(0, 4))},` : ''} I believe I can contribute to your team.
 
 ${
   topBullets.length > 0
-    ? `In my recent roles, I have focused on measurable execution:\n${topBullets
+    ? `Some of my work that relates to this role:\n${topBullets
         .map((b) => `• ${b.text}`)
         .join('\n')}`
     : resume.summary
 }
 
-What stands out most to me about ${companyName} is the opportunity to apply ${
-    matchedSkills.slice(0, 3).join(', ') || 'these skills'
-  } at scale while collaborating cross-functionally to ship high-quality outcomes. I would welcome the chance to discuss how my experience aligns with your roadmap.
+I would welcome the chance to talk about how my experience fits what you need.
 
 Best regards,
 ${resume.name}
@@ -55,10 +65,8 @@ ${[resume.email, resume.phone, resume.links[0]].filter(Boolean).join(' | ')}`;
     companyName !== 'your team' ? ` at ${companyName}` : ''
   } and wanted to reach out directly. Most recently as ${
     firstExp ? `${firstExp.role} at ${firstExp.company}` : resume.headline
-  }, I worked extensively with ${
-    matchedSkills.slice(0, 3).join(', ') || 'core stack technologies'
-  }${
-    topBullets[0] ? ` (${topBullets[0].text.replace(/\.$/, '')})` : ''
+  }${matchedSkills.length ? `, and my background includes ${listOf(matchedSkills.slice(0, 3))}` : ''}${
+    topBullets[0] ? `. One example: ${topBullets[0].text.replace(/\.$/, '')}` : ''
   }. Would love to connect if you're open to a quick chat!`;
 
   const topKeywords = analysis.keywords.slice(0, 5);

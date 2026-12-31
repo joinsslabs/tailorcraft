@@ -1,383 +1,264 @@
-import React, { useState } from 'react';
-import {
-  Search,
-  Send,
-  ExternalLink,
-  CheckCircle2,
-  Sparkles,
-  Loader2,
-  X,
-  FileText,
-  Copy,
-  ShieldCheck,
-  Mail,
-  Wand2,
-} from 'lucide-react';
-import type { ResumeData } from '../types';
+import React, { useEffect, useState } from 'react';
+import { Search, X } from 'lucide-react';
+import { newPreparation } from '../engine/applyAssistant';
 import { searchSimilarRoles, type DiscoveredJob } from '../engine/jobFinder';
-import { analyzeResumeAgainstJD } from '../engine/analyzer';
-import { generateApplicationKit } from '../engine/kitGenerator';
-import { downloadResumeDocx } from '../engine/docxExporter';
-import {
-  buildMailtoHref,
-  extractApplyEmail,
-  generateAutoFillBookmarklet,
-} from '../engine/autoApplyHelper';
+import { api } from '../lib/api';
+import type { AISettings, ApplicantDetails, Preparation, ResumeData, SavedSession } from '../types';
+import { ApplyAssistant } from './ApplyAssistant';
+import { Modal } from './Modal';
+
+/** The parts of Find & Apply that survive closing the window. */
+export interface FindState {
+  query: string;
+  country: string;
+  jobs: DiscoveredJob[] | null;
+}
 
 interface SimilarJobsModalProps {
   resume: ResumeData;
-  defaultQuery: string;
   excludedSkills: string[];
   accentColor: string;
+  aiSettings: AISettings;
+  sessions: SavedSession[];
+  find: FindState;
+  details: ApplicantDetails;
+  preps: Preparation[];
+  onFind: (find: FindState) => void;
+  onDetails: (details: ApplicantDetails) => void;
+  onPreps: (update: (prev: Preparation[]) => Preparation[]) => void;
   onClose: () => void;
   onLoadRole: (job: DiscoveredJob) => void;
-  onQueueApplication: (job: DiscoveredJob, markApplied: boolean) => void;
+  onTrack: (job: DiscoveredJob, applied: boolean, resume: ResumeData) => void;
   onNotify: (msg: string) => void;
+}
+
+const COUNTRIES = (() => {
+  const names = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' });
+  const codes =
+    'AE AR AT AU BE BG BR CA CH CL CO CR CZ DE DK EE EG ES FI FR GB GH GR HK HR HU ID IE IL IN IT JP KE KR LT LU LV MA MX MY NG NL NO NZ PE PH PK PL PT RO RS RW SA SE SG SI SK TH TN TR TW TZ UA UG US UY VN ZA ZM ZW';
+  return codes
+    .split(' ')
+    .map((code) => ({ code, name: names.of(code) ?? code }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+})();
+
+const MAX_PREPS = 20;
+
+function posted(at: number): string {
+  const days = Math.floor((Date.now() - at) / 86_400_000);
+  if (days < 1) return 'Posted today';
+  return days === 1 ? 'Posted yesterday' : `Posted ${days} days ago`;
 }
 
 export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
   resume,
-  defaultQuery,
   excludedSkills,
   accentColor,
+  aiSettings,
+  sessions,
+  find,
+  details,
+  preps,
+  onFind,
+  onDetails,
+  onPreps,
   onClose,
   onLoadRole,
-  onQueueApplication,
+  onTrack,
   onNotify,
 }) => {
-  const [query, setQuery] = useState(defaultQuery);
+  const [query, setQuery] = useState(find.query);
+  const [country, setCountry] = useState(find.country);
   const [loading, setLoading] = useState(false);
-  const [jobs, setJobs] = useState<DiscoveredJob[]>([]);
-  const [usedFallback, setUsedFallback] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-  const [openedIds, setOpenedIds] = useState<Set<string>>(() => new Set());
-  const [appliedIds, setAppliedIds] = useState<Set<string>>(() => new Set());
+  const [error, setError] = useState<string | null>(null);
+  const [script, setScript] = useState<string | null>(null);
+  const [active, setActive] = useState<DiscoveredJob | null>(null);
 
-  // Applicant quick-fill profile for assisted apply
-  const [workAuth, setWorkAuth] = useState('Authorized to work without sponsorship');
-  const [noticePeriod, setNoticePeriod] = useState('2 weeks');
-  const [salaryExpectation, setSalaryExpectation] = useState('Competitive / Open');
+  useEffect(() => {
+    api<{ script: string }>('/api/autofill-script')
+      .then((r) => setScript(r.script))
+      .catch((err: Error) => setError(err.message));
+  }, []);
 
-  const activeCoverLetter = jobs[0]
-    ? generateApplicationKit(
-        resume,
-        analyzeResumeAgainstJD(resume, jobs[0].description, new Map(), excludedSkills)
-      ).coverLetter
-    : `Dear Hiring Manager,\n\nI am excited to apply for this role. ${resume.summary}\n\nBest regards,\n${resume.name}`;
+  const statusOf = (job: DiscoveredJob) => sessions.find((s) => s.jobUrl === job.url)?.status;
 
-  const bookmarkletHref = generateAutoFillBookmarklet({
-    name: resume.name,
-    email: resume.email,
-    phone: resume.phone,
-    location: resume.location,
-    linkedin: resume.links.find((l) => l.includes('linkedin')) || resume.links[0] || '',
-    github: resume.links.find((l) => l.includes('github')) || '',
-    workAuth,
-    noticePeriod,
-    salary: salaryExpectation,
-    coverLetter: activeCoverLetter,
-  });
-
-  const handleSearch = async (e?: React.FormEvent) => {
-    e?.preventDefault();
+  const search = async (e: React.FormEvent) => {
+    e.preventDefault();
     setLoading(true);
+    setError(null);
     try {
-      const res = await searchSimilarRoles(query || resume.headline, resume, excludedSkills);
-      setJobs(res.jobs);
-      setUsedFallback(res.usedFallback);
+      const jobs = await searchSimilarRoles(query.trim(), country, resume, excludedSkills);
+      onFind({ query: query.trim(), country, jobs });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Search failed. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const toggleSelect = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const prepare = (job: DiscoveredJob) => {
+    onPreps((prev) =>
+      prev.some((p) => p.jobId === job.id)
+        ? prev
+        : [newPreparation(job, resume, details), ...prev].slice(0, MAX_PREPS)
+    );
+    setActive(job);
   };
 
-  const handleBatchPrepare = () => {
-    const targets = jobs.filter((j) => selectedIds.has(j.id));
-    if (targets.length === 0) return;
-
-    const nextOpened = new Set(openedIds);
-    for (const job of targets) {
-      onQueueApplication(job, false);
-      nextOpened.add(job.id);
-    }
-    setOpenedIds(nextOpened);
-    onNotify(`Prepared & queued ${targets.length} draft(s) in Saved Tracker!`);
-  };
-
-  const handleApplyViaEmail = (job: DiscoveredJob, email: string) => {
-    const analysis = analyzeResumeAgainstJD(resume, job.description, new Map(), excludedSkills);
-    const kit = generateApplicationKit(resume, analysis);
-    const mailto = buildMailtoHref(email, job.title, job.company, resume, kit.coverLetter);
-    downloadResumeDocx(resume, accentColor);
-    window.location.href = mailto;
-    setOpenedIds((prev) => new Set(prev).add(job.id));
-    onQueueApplication(job, false);
-    onNotify(`Opened email to ${email} + downloaded .docx resume to attach!`);
-  };
-
-  const copyApplicationPacket = async (job: DiscoveredJob) => {
-    const analysis = analyzeResumeAgainstJD(resume, job.description, new Map(), excludedSkills);
-    const kit = generateApplicationKit(resume, analysis);
-    const packet = `=== APPLICATION PACKET: ${job.title} @ ${job.company} ===
-Name: ${resume.name}
-Email: ${resume.email}
-Phone: ${resume.phone}
-Links: ${resume.links.join(', ')}
-Work Authorization: ${workAuth}
-Notice Period: ${noticePeriod}
-Salary Expectation: ${salaryExpectation}
-
---- COVER LETTER ---
-${kit.coverLetter}
-
---- RECRUITER OUTREACH ---
-${kit.recruiterMessage}`;
-
-    await navigator.clipboard.writeText(packet);
-    onNotify(`Copied full application packet for ${job.company}`);
-  };
+  const prep = active && preps.find((p) => p.jobId === active.id);
+  const { jobs } = find;
 
   return (
-    <div className="modal-backdrop no-print" onClick={onClose}>
-      <div className="modal-card modal-xl" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <div className="modal-title-wrap">
-            <Search size={18} />
-            <h3>Find Similar Roles & Auto-Apply Assistant</h3>
-            <span className="pro-badge">PRO</span>
-          </div>
-          <button type="button" className="btn-icon-close" onClick={onClose}>
-            <X size={16} />
-          </button>
+    <Modal label="Find and apply" className="modal-xl" onClose={onClose}>
+      <div className="modal-header">
+        <div className="modal-title-wrap">
+          <h3>Find & Apply</h3>
+          <span className="pro-badge">PRO</span>
         </div>
-
-        <form className="job-search-bar" onSubmit={handleSearch}>
-          <input
-            className="input-base"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="e.g. DevOps Engineer, Platform SRE, Data Engineer..."
-          />
-          <button type="submit" className="btn-primary-sm" disabled={loading}>
-            {loading ? <Loader2 size={14} className="spin" /> : <Search size={14} />}
-            <span>{loading ? 'Searching...' : 'Find Similar Roles'}</span>
-          </button>
-        </form>
-
-        <div className="apply-profile-bar">
-          <div className="apply-profile-note">
-            <ShieldCheck size={14} />
-            <span>
-              <strong>Real Email & Form Auto-Fill:</strong> For email postings, TailorCraft opens
-              your email client pre-filled + downloads your <code>.docx</code>. For external
-              application forms (Greenhouse, Lever, Workday), drag the{' '}
-              <strong>Auto-Fill Form</strong> button below to your browser bookmarks bar and click
-              it on any form page to fill your details automatically!
-            </span>
-          </div>
-          <div className="grid-3">
-            <input
-              className="input-base"
-              value={workAuth}
-              onChange={(e) => setWorkAuth(e.target.value)}
-              placeholder="Work Authorization"
-            />
-            <input
-              className="input-base"
-              value={noticePeriod}
-              onChange={(e) => setNoticePeriod(e.target.value)}
-              placeholder="Notice Period"
-            />
-            <input
-              className="input-base"
-              value={salaryExpectation}
-              onChange={(e) => setSalaryExpectation(e.target.value)}
-              placeholder="Salary Expectation"
-            />
-          </div>
-          <div className="bookmarklet-row">
-            <a
-              href={bookmarkletHref}
-              className="btn-bookmarklet"
-              onClick={(e) => {
-                e.preventDefault();
-                navigator.clipboard.writeText(bookmarkletHref);
-                onNotify('Copied Auto-Fill bookmarklet! Drag it to your bookmarks bar to use on any job form.');
-              }}
-              title="Drag this button to your Chrome/Edge bookmarks bar, then click it on any job application form!"
-            >
-              <Wand2 size={13} />
-              <span>TailorCraft Auto-Fill Form (Drag to Bookmarks Bar)</span>
-            </a>
-          </div>
-        </div>
-
-        {usedFallback && jobs.length > 0 && (
-          <div className="modal-hint-warn">
-            Live job board APIs were unreachable or returned no matches — showing local catalog
-            matches scored against your resume.
-          </div>
-        )}
-
-        {jobs.length > 0 && (
-          <div className="batch-bar">
-            <span>
-              Found <strong>{jobs.length}</strong> roles ranked by ATS match
-            </span>
-            <button
-              type="button"
-              className="btn-accept-all"
-              disabled={selectedIds.size === 0}
-              onClick={handleBatchPrepare}
-            >
-              <Send size={13} />
-              <span>Prepare & Queue Selected ({selectedIds.size})</span>
-            </button>
-          </div>
-        )}
-
-        <div className="discovered-list">
-          {jobs.length === 0 && !loading ? (
-            <div className="empty-state" style={{ padding: '28px 16px' }}>
-              <Sparkles size={28} className="empty-icon" />
-              <h3>Discover matching roles</h3>
-              <p>
-                Click <strong>Find Similar Roles</strong> above to search live remote & tech job
-                boards and score every role against your current resume.
-              </p>
-            </div>
-          ) : (
-            jobs.map((job) => {
-              const isOpened = openedIds.has(job.id);
-              const isApplied = appliedIds.has(job.id);
-              const applyEmail = extractApplyEmail(job.description, job.url);
-              return (
-                <div key={job.id} className="discovered-card">
-                  <div className="discovered-left">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(job.id)}
-                      onChange={() => toggleSelect(job.id)}
-                      aria-label={`Select ${job.title}`}
-                    />
-                    <div>
-                      <div className="discovered-title">
-                        <strong>{job.title}</strong>
-                        <span className="discovered-source">{job.source}</span>
-                      </div>
-                      <div className="discovered-sub">
-                        {job.company} • {job.location}
-                      </div>
-                      {job.topMissing.length > 0 && (
-                        <div className="discovered-gaps">
-                          Missing: {job.topMissing.join(', ')}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="discovered-right">
-                    <div
-                      className={`match-pill ${
-                        job.matchScore >= 70 ? 'high' : job.matchScore >= 45 ? 'mid' : 'low'
-                      }`}
-                    >
-                      {job.matchScore}% match
-                    </div>
-
-                    <div className="discovered-actions">
-                      <button
-                        type="button"
-                        className="btn-secondary-sm"
-                        onClick={() => onLoadRole(job)}
-                        title="Load this JD into TailorCraft"
-                      >
-                        Tailor
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-secondary-sm"
-                        onClick={() => copyApplicationPacket(job)}
-                        title="Copy tailored Cover Letter + Screening Answers"
-                      >
-                        <Copy size={12} /> Packet
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-secondary-sm"
-                        onClick={() => {
-                          downloadResumeDocx(resume, accentColor);
-                          onNotify(`Downloaded .docx for ${job.company}`);
-                        }}
-                        title="Download .docx resume"
-                      >
-                        <FileText size={12} /> DOCX
-                      </button>
-                      {applyEmail && (
-                        <button
-                          type="button"
-                          className="btn-primary-sm"
-                          onClick={() => handleApplyViaEmail(job, applyEmail)}
-                          title={`Open email to ${applyEmail} with cover letter + download .docx`}
-                        >
-                          <Mail size={12} />
-                          <span>Email Apply</span>
-                        </button>
-                      )}
-                      {job.url && !job.url.startsWith('mailto:') && (
-                        <a
-                          href={job.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="btn-primary-sm"
-                          style={{ textDecoration: 'none' }}
-                          onClick={() => {
-                            setOpenedIds((prev) => new Set(prev).add(job.id));
-                            onQueueApplication(job, false);
-                            onNotify(`Opened form for ${job.company} — click your Auto-Fill bookmarklet on the page!`);
-                          }}
-                        >
-                          <ExternalLink size={12} />
-                          <span>{isOpened ? 'Re-open Form' : 'Open Form'}</span>
-                        </a>
-                      )}
-                      {isOpened && !isApplied && (
-                        <button
-                          type="button"
-                          className="btn-accept"
-                          style={{ padding: '5px 9px', fontSize: 11.5 }}
-                          onClick={() => {
-                            setAppliedIds((prev) => new Set(prev).add(job.id));
-                            onQueueApplication(job, true);
-                            onNotify(`Confirmed Applied to ${job.company}!`);
-                          }}
-                          title="Confirm after you submit the email or form"
-                        >
-                          <CheckCircle2 size={12} />
-                          <span>Mark Applied</span>
-                        </button>
-                      )}
-                      {isApplied && (
-                        <span className="resolved-accepted" style={{ fontSize: 11.5 }}>
-                          <CheckCircle2 size={13} /> Applied
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
+        <button type="button" className="btn-icon-close" aria-label="Close" onClick={onClose}>
+          <X size={16} />
+        </button>
       </div>
-    </div>
+
+      {active && prep ? (
+        <ApplyAssistant
+          key={active.id}
+          job={active}
+          resume={resume}
+          excludedSkills={excludedSkills}
+          accentColor={accentColor}
+          aiSettings={aiSettings}
+          details={{ ...details, authorized: prep.authorized, sponsorship: prep.sponsorship }}
+          prep={prep}
+          script={script}
+          applied={['applied', 'interviewing', 'offer'].includes(statusOf(active) ?? '')}
+          onDetails={({ authorized, sponsorship, notice, salary }) => {
+            onDetails({ notice, salary, authorized: '', sponsorship: '' });
+            onPreps((prev) =>
+              prev.map((p) => (p.jobId === active.id ? { ...p, authorized, sponsorship } : p))
+            );
+          }}
+          onPrep={(update) =>
+            onPreps((prev) => prev.map((p) => (p.jobId === active.id ? update(p) : p)))
+          }
+          onTrack={(applied, tailored) => onTrack(active, applied, tailored)}
+          onBack={() => setActive(null)}
+          onNotify={onNotify}
+        />
+      ) : (
+        <>
+          <form className="job-search-bar" onSubmit={search}>
+            <input
+              className="input-base"
+              aria-label="Job title"
+              placeholder="Job title, such as Data Engineer"
+              required
+              minLength={2}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <select
+              className="input-base"
+              aria-label="Where you can work from"
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+            >
+              <option value="">Any country</option>
+              {COUNTRIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <button type="submit" className="btn-primary-sm" disabled={loading}>
+              <Search size={14} />
+              <span>{loading ? 'Searching…' : 'Search'}</span>
+            </button>
+          </form>
+
+          {error && (
+            <div className="modal-error" role="alert">
+              {error}
+            </div>
+          )}
+
+          <div className="discovered-list">
+            {!jobs?.length ? (
+              <div className="empty-state" style={{ padding: '28px 16px' }}>
+                <h3>{jobs ? 'No matching roles right now' : 'Search live remote jobs'}</h3>
+                <p>
+                  {jobs
+                    ? 'Try a shorter job title, or any country.'
+                    : 'Results are scored against your resume. Pick one and the apply assistant helps you tailor, answer and fill in the form.'}
+                </p>
+              </div>
+            ) : (
+              jobs.map((job) => {
+                const status = statusOf(job);
+                return (
+                  <article key={job.id} className="job-card">
+                    <div>
+                      <h4>{job.title}</h4>
+                      <p>
+                        {job.company}, {job.location}
+                      </p>
+                      <p className="job-facts">
+                        {[job.salary, posted(job.postedAt)].filter(Boolean).join('. ')}. From{' '}
+                        <a href={job.url} target="_blank" rel="noopener noreferrer">
+                          {job.source}
+                        </a>
+                      </p>
+                      {job.matched.length > 0 && (
+                        <p className="job-has">You have: {job.matched.slice(0, 5).join(', ')}</p>
+                      )}
+                      {job.missing.length > 0 && (
+                        <p className="job-lacks">Not on your resume: {job.missing.slice(0, 5).join(', ')}</p>
+                      )}
+                      {job.warnings.map((w) => (
+                        <p key={w} className="assistant-warning">
+                          {w}
+                        </p>
+                      ))}
+                    </div>
+                    <div className="job-side">
+                      <span
+                        className={`match-pill ${
+                          job.matchScore === null
+                            ? 'none'
+                            : job.matchScore >= 60
+                              ? 'high'
+                              : job.matchScore >= 35
+                                ? 'mid'
+                                : 'low'
+                        }`}
+                      >
+                        {job.matchScore === null ? 'Too little detail to score' : `${job.matchScore}% match`}
+                      </span>
+                      <button type="button" className="btn-primary-sm" onClick={() => prepare(job)}>
+                        {status === 'draft' ? 'Continue applying' : status ? 'View application' : 'Prepare application'}
+                      </button>
+                      <button type="button" className="btn-secondary-sm" onClick={() => onLoadRole(job)}>
+                        Open in editor
+                      </button>
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </div>
+          <p className="job-credit">
+            Jobs from{' '}
+            <a href="https://himalayas.app" target="_blank" rel="noopener noreferrer">
+              Himalayas
+            </a>{' '}
+            and{' '}
+            <a href="https://jobicy.com" target="_blank" rel="noopener noreferrer">
+              Jobicy
+            </a>
+            .
+          </p>
+        </>
+      )}
+    </Modal>
   );
 };

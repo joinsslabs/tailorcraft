@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Copy, Pencil, RotateCcw, Check } from 'lucide-react';
 import type { AnalysisResult, ResumeData, TemplateId } from '../types';
 import { generateApplicationKit } from '../engine/kitGenerator';
@@ -11,6 +11,12 @@ interface CoverLetterPreviewProps {
   onCopy: (text: string, label: string) => void;
 }
 
+const TODAY = new Date().toLocaleDateString('en-US', {
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+});
+
 export const CoverLetterPreview: React.FC<CoverLetterPreviewProps> = ({
   resume,
   analysis,
@@ -21,12 +27,6 @@ export const CoverLetterPreview: React.FC<CoverLetterPreviewProps> = ({
   const autoText = generateApplicationKit(resume, analysis).coverLetter;
   const [customText, setCustomText] = useState<string | null>(null);
   const [isEditing, setIsEditing] = useState(false);
-
-  // Reset custom edits if user switches to a completely different job title
-  useEffect(() => {
-    setCustomText(null);
-    setIsEditing(false);
-  }, [analysis.jobTitle]);
 
   const activeText = customText ?? autoText;
   const paragraphs = activeText.split(/\n{2,}/);
@@ -100,7 +100,7 @@ export const CoverLetterPreview: React.FC<CoverLetterPreviewProps> = ({
 
         <div className="cl-body">
           <div className="cl-meta">
-            <span>{new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
+            <span>{TODAY}</span>
             <span>Re: {analysis.jobTitle}</span>
           </div>
 

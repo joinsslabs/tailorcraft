@@ -1,19 +1,53 @@
-# TailorCraft — ATS Resume & LinkedIn Studio
+# ApplySharp
 
-Tailor your resume, cover letter, and LinkedIn profile to any job description in seconds with interactive **Accept / Reject** diffs, live ATS scoring, and multi-format export.
+Tailor a resume, cover letter and LinkedIn profile to a job description. Every suggested edit is shown as a diff that you accept, edit or reject.
 
-## Features
-- **Smart JD Analyzer & Live ATS Match Score**: Categorized keyword extraction (*Technical*, *Tools & Cloud*, *Domain*, *Leadership*, *Action Verbs*) weighted by Required vs. Preferred sections.
-- **Accept / Reject Queue with Word-Level Diffs**: One-click **Accept**, **Reject**, **Edit**, or **Never used** (Truthfulness Guardrail) with keyboard shortcuts (`A`, `R`, `↑`/`↓`, `Ctrl+Z` Undo).
-- **Resume Upload & Smart Parser**: Upload `.pdf`, `.docx`, `.txt`, `.md`, or `.json` resumes, or paste raw text.
-- **Matching Cover Letter Below Resume**: Auto-syncs with your accepted keywords and uses the same template & accent color.
-- **ATS X-Ray, 1-Page Fit & Export**: Preview plain-text ATS parsing, toggle 1-page fit, and export to **PDF**, **DOCX**, **Markdown**, or **Plain Text**.
-- **LinkedIn Profile Makeover**: Live profile score, 3 headline variants, 210-char fold preview, and top skills to pin.
-- **Find Similar Roles & Assisted Apply (`PRO`)**: Search live job boards, score matches, auto-compose `mailto:` applications, and use the Auto-Fill Form bookmarklet.
-- **Optional Free Llama & AI Deep Tailor**: Works 100% offline out-of-the-box; optionally connect **Groq (Free Llama 3.3)**, **OpenRouter (`:free` Llama)**, **Local Ollama (no key)**, **Gemini**, or **OpenAI**.
+- **App:** React + Vite (`src/`). Scoring, parsing and export run in the browser. Resumes are stored per account in the browser's local storage, never on the server.
+- **API:** one Cloudflare Worker (`worker/`) with a D1 database (`migrations/`). It handles sign-in, subscriptions, job-link import and job search, and it serves the built app.
 
-## Getting Started
+## Run it locally
+
 ```bash
 npm install
+cp .dev.vars.example .dev.vars
 npm run dev
 ```
+
+Open the address Vite prints. With `DEV_LOG_CODES=1`, sign-in codes appear in the terminal instead of being emailed.
+
+`npm test`, `npm run lint` and `npm run build` are the checks to run before a change goes in. `npm run preview` serves the production build.
+
+## Accounts and Pro
+
+People sign in with a one-time code sent to their email, so an address can only be used by someone who can read its inbox.
+
+Find & Apply (job search, apply assistant, form auto-fill) is the Pro feature. Jobs come from Himalayas and Jobicy; their terms require visible credit and unchanged apply links, so keep both. `isPro` in `worker/auth.ts` is the only place access is decided. An account is Pro if:
+
+- its email is listed in `PRO_EMAILS` in `wrangler.jsonc` (currently `raphael@joinsslabs.com`), or
+- it has a paid period running from a Paystack subscription.
+
+To make another API feature Pro, call `requirePro` in its handler.
+
+## Admin
+
+`/admin` holds the audit log (sign-ins with approximate location, admin changes, billing and errors), maintenance mode and the site theme. `OWNER_EMAIL` in `wrangler.jsonc` owns it and can invite or remove other admins there. Admins don't get Pro.
+
+Locations come from Cloudflare and are only as precise as an IP lookup; the IP address isn't stored. Log entries are deleted after a year.
+
+Themes are listed in `src/lib/themes.ts`, with colours in `src/index.css` and icons in `public/icons`.
+
+## Deploy
+
+1. **Email:** verify your sending domain in [Resend](https://resend.com) and set `EMAIL_FROM` in `wrangler.jsonc`.
+2. **Paystack:** create a plan and put its `PLN_...` code in `PAYSTACK_PLAN_CODE`. The site reads the price and billing interval from the plan.
+3. Run `npx wrangler login`, then `npm run deploy`. The first deploy creates the database.
+4. Add the secrets:
+   ```bash
+   npx wrangler secret put RESEND_API_KEY
+   npx wrangler secret put PAYSTACK_SECRET_KEY
+   ```
+5. In the Paystack dashboard, set the webhook URL to `https://<your-domain>/api/billing/webhook`. Renewals and cancellations arrive there.
+
+Until step 2 and the Paystack secret are in place, the app says subscriptions aren't open yet. Until the Resend key is set, nobody can sign in.
+
+Refunds don't end access automatically: set the user's `pro_until` to `0` in D1.
