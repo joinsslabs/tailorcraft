@@ -2041,8 +2041,8 @@ dialog.modal-card::backdrop { background: rgba(18, 28, 66, 0.6); }
 }
 
 /* ---------- Workspace ---------- */
-/* Scrollbars slide on white in every pane and dialog. */
-.workspace, .workspace *, dialog, dialog * { scrollbar-width: thin; scrollbar-color: var(--brand) #fff; }
+/* White scrollbar handles on the theme's mid shade, in every pane and dialog. */
+.workspace, .workspace *, dialog, dialog * { scrollbar-width: thin; scrollbar-color: #fff var(--brand-track); }
 
 .workspace { gap: 14px; padding: 14px; }
 .pane { border: 0; border-radius: 20px; }
