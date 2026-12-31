@@ -54,4 +54,4 @@ Refunds don't end access automatically: set the user's `pro_until` to `0` in D1.
 
 ## Web addresses
 
-The app runs on Cloudflare at `applysharp.joinsslabs.com`. `applysharp.web.app` is a Firebase Hosting site that only forwards there. To publish the forwarding, run `npx firebase-tools deploy --only hosting --project <project-id>` in `firebase/`.
+The app runs on Cloudflare at `applysharp.joinsslabs.com`. The DNS for joinsslabs.com stays at Hostinger, so the address is connected as a custom hostname on the `gabispay.com` zone. If gabispay.com leaves that Cloudflare account, this address stops working. `applysharp.web.app` is a Firebase Hosting site that only forwards there. To publish the forwarding, run `npx firebase-tools deploy --only hosting --project <project-id>` in `firebase/`.

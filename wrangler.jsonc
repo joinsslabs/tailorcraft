@@ -24,8 +24,9 @@
     // Sender for sign-in codes; its domain must be verified in Resend.
     "EMAIL_FROM": "ApplySharp <hello@joinsslabs.com>"
   },
-  // The joinsslabs.com DNS must be on Cloudflare in the same account before this can deploy.
-  "routes": [{ "pattern": "applysharp.joinsslabs.com", "custom_domain": true }],
+  // joinsslabs.com keeps its DNS at Hostinger, so this address is a custom hostname on the
+  // gabispay.com zone (Cloudflare for SaaS). The route matches this one address only.
+  "routes": [{ "pattern": "applysharp.joinsslabs.com/*", "zone_name": "gabispay.com" }],
   "triggers": { "crons": ["17 3 * * *"] },
   "observability": { "enabled": true }
   // Secrets (wrangler secret put): RESEND_API_KEY, PAYSTACK_SECRET_KEY
