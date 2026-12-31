@@ -6,6 +6,8 @@ import { DiffView } from './DiffView';
 interface SuggestionCardProps {
   suggestion: TailorSuggestion;
   isActive: boolean;
+  /** Shown as one line in the queue until it is opened. */
+  collapsed: boolean;
   onSelect: () => void;
   onAccept: (id: string, customText?: string) => void;
   onReject: (id: string) => void;
@@ -23,6 +25,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 export const SuggestionCard: React.FC<SuggestionCardProps> = ({
   suggestion,
   isActive,
+  collapsed,
   onSelect,
   onAccept,
   onReject,
@@ -44,6 +47,17 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({
   };
 
   const isResolved = suggestion.status !== 'pending';
+
+  if (collapsed) {
+    return (
+      <button type="button" className="sug-row" onClick={onSelect}>
+        <span className={`sug-dot dot-${suggestion.importance}`} title={suggestion.importance} />
+        <strong>{suggestion.keyword}</strong>
+        <span className="sug-row-where">{suggestion.targetLabel}</span>
+        {suggestion.impactScore > 0 && <span className="sug-row-gain">+{suggestion.impactScore}</span>}
+      </button>
+    );
+  }
 
   return (
     <div
@@ -129,7 +143,7 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({
               disabled={isEditing && !draftText.trim()}
               title="Accept and apply to resume (Shortcut: A)"
             >
-              <Check size={15} />
+              <b aria-hidden="true">A</b>
               <span>{isEditing ? 'Save & Accept' : 'Accept'}</span>
             </button>
             <button
@@ -138,7 +152,7 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({
               onClick={handleReject}
               title="Reject suggestion (Shortcut: R)"
             >
-              <X size={15} />
+              <b aria-hidden="true">R</b>
               <span>Reject</span>
             </button>
             <button

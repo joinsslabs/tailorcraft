@@ -7,7 +7,6 @@ import {
   Download,
   FileText,
   KeyRound,
-  Keyboard,
   RotateCcw,
   Save,
   Sparkles,
@@ -46,7 +45,7 @@ import {
   resumeToPlainText,
 } from './engine/resumeParser';
 import { downloadResumeDocx, saveBlob } from './engine/docxExporter';
-import { ScoreRing } from './components/ScoreRing';
+import { CategoryBars, MatchScore } from './components/MatchScore';
 import { SuggestionCard } from './components/SuggestionCard';
 import { ResumePreview } from './components/ResumePreview';
 import { CoverLetterPreview } from './components/CoverLetterPreview';
@@ -155,6 +154,9 @@ export default function App({ user, onSignOut }: AppProps) {
   const [template, setTemplate] = useState<TemplateId>(draft.template);
   const [accentColor, setAccentColor] = useState<string>(draft.accentColor);
 
+  /** Phones and tablets show one of the three panes at a time. */
+  const [pane, setPane] = useState<'job' | 'edits' | 'resume'>('edits');
+  const queueRef = useRef<HTMLDivElement | null>(null);
   const [leftTab, setLeftTab] = useState<'jd' | 'resume'>('jd');
   const [rightTab, setRightTab] = useState<'preview' | 'xray' | 'kit'>('preview');
   const [fitOnePage, setFitOnePage] = useState<boolean>(false);
@@ -295,6 +297,41 @@ export default function App({ user, onSignOut }: AppProps) {
     ? selectedId
     : (filteredSuggestions[0]?.id ?? null);
 
+  // One edit is open at a time, with the ones after it lined up below.
+  const activeIndex = filteredSuggestions.findIndex((s) => s.id === activeSuggestionId);
+  const queue =
+    statusFilter === 'pending' && activeIndex > 0
+      ? [...filteredSuggestions.slice(activeIndex), ...filteredSuggestions.slice(0, activeIndex)]
+      : filteredSuggestions;
+
+  useEffect(() => {
+    if (statusFilter === 'pending') queueRef.current?.scrollTo({ top: 0 });
+  }, [activeSuggestionId, statusFilter]);
+
+  /** Moves on to the edit after this one, so deciding never jumps back up the list. */
+  const openNext = useCallback(
+    (id: string) => {
+      if (statusFilter !== 'pending') return;
+      const at = filteredSuggestions.findIndex((s) => s.id === id);
+      setActiveSuggestionId(filteredSuggestions[at + 1]?.id ?? null);
+    },
+    [filteredSuggestions, statusFilter]
+  );
+
+  const openKeyword = (term: string) => {
+    const match = allSuggestions.find(
+      (s) => s.status === 'pending' && s.keyword.toLowerCase() === term.toLowerCase()
+    );
+    if (!match) {
+      showToast(`No edit suggested for "${term}". If you have it, add it under Your Resume.`);
+      return;
+    }
+    setStatusFilter('pending');
+    setCategoryFilter('all');
+    setActiveSuggestionId(match.id);
+    setPane('edits');
+  };
+
   const pushHistory = useCallback(() => {
     setHistory((prev) => [
       ...prev.slice(-19),
@@ -329,6 +366,7 @@ export default function App({ user, onSignOut }: AppProps) {
         return;
       }
       pushHistory();
+      openNext(id);
 
       setResume(nextResume);
       setStatusMap((prev) => {
@@ -343,7 +381,7 @@ export default function App({ user, onSignOut }: AppProps) {
       flashHighlight(flash);
       showToast(`Applied "${sug.keyword}" to your resume`);
     },
-    [allSuggestions, resume, pushHistory, flashHighlight, showToast]
+    [allSuggestions, resume, pushHistory, openNext, flashHighlight, showToast]
   );
 
   const handleReject = useCallback(
@@ -352,6 +390,7 @@ export default function App({ user, onSignOut }: AppProps) {
       if (!sug || sug.status !== 'pending') return;
 
       pushHistory();
+      openNext(id);
       setStatusMap((prev) => {
         const next = new Map(prev);
         next.set(id, 'rejected');
@@ -359,7 +398,7 @@ export default function App({ user, onSignOut }: AppProps) {
       });
       setResolvedSuggestions((prev) => [{ ...sug, status: 'rejected' }, ...prev]);
     },
-    [allSuggestions, pushHistory]
+    [allSuggestions, pushHistory, openNext]
   );
 
   const handleAcceptAllRequired = () => {
@@ -456,7 +495,10 @@ export default function App({ user, onSignOut }: AppProps) {
     replaceResume(structuredClone(found?.resume ?? BLANK_RESUME));
     setJobUrl('');
     setJobDescription(found?.jobDescription ?? '');
-    if (!found) setLeftTab('resume');
+    if (!found) {
+      setLeftTab('resume');
+      setPane('job');
+    }
     showToast(found ? `Loaded the ${found.label} sample` : 'Started a blank resume');
   };
 
@@ -660,84 +702,89 @@ export default function App({ user, onSignOut }: AppProps) {
         </div>
 
         <div className="topbar-right">
-          <button
-            type="button"
-            className="btn-topbar"
-            onClick={() => setLeftTab('resume')}
-            title="Upload or edit your resume"
-          >
-            <Upload size={14} />
-            <span>Upload</span>
-          </button>
+          <div className="topbar-tools">
+            <button
+              type="button"
+              className="btn-topbar"
+              onClick={() => {
+                setLeftTab('resume');
+                setPane('job');
+              }}
+              title="Upload or edit your resume"
+            >
+              <Upload size={14} />
+              <span>Upload</span>
+            </button>
 
-          <div className="topbar-divider" />
+            <div className="topbar-divider" />
 
-          <button
-            type="button"
-            className="btn-topbar"
-            onClick={handleUndo}
-            disabled={history.length === 0}
-            title="Undo last Accept/Reject (Ctrl+Z)"
-          >
-            <RotateCcw size={14} />
-            <span>Undo</span>
-          </button>
+            <button
+              type="button"
+              className="btn-topbar"
+              onClick={handleUndo}
+              disabled={history.length === 0}
+              title="Undo last Accept/Reject (Ctrl+Z)"
+            >
+              <RotateCcw size={14} />
+              <span>Undo</span>
+            </button>
 
-          <button type="button" className="btn-topbar" onClick={handleSaveSession}>
-            <Save size={14} />
-            <span>Save</span>
-          </button>
+            <button type="button" className="btn-topbar" onClick={handleSaveSession}>
+              <Save size={14} />
+              <span>Save</span>
+            </button>
 
-          <button
-            type="button"
-            className="btn-topbar"
-            onClick={() => setShowSessionsModal(true)}
-          >
-            <FolderOpen size={14} />
-            <span>Saved ({savedSessions.length})</span>
-          </button>
+            <button
+              type="button"
+              className="btn-topbar"
+              onClick={() => setShowSessionsModal(true)}
+            >
+              <FolderOpen size={14} />
+              <span>Saved ({savedSessions.length})</span>
+            </button>
 
-          <button
-            type="button"
-            className="btn-topbar"
-            onClick={() => setShowCompareModal(true)}
-            title="Compare your resume against all saved jobs"
-          >
-            <Columns2 size={14} />
-            <span>Compare</span>
-          </button>
+            <button
+              type="button"
+              className="btn-topbar"
+              onClick={() => setShowCompareModal(true)}
+              title="Compare your resume against all saved jobs"
+            >
+              <Columns2 size={14} />
+              <span>Compare</span>
+            </button>
 
-          <button
-            type="button"
-            className="btn-topbar btn-pro"
-            onClick={() => (user.pro ? setShowSimilarModal(true) : setShowUpgrade(true))}
-            title="Find similar roles and prepare applications"
-          >
-            <Briefcase size={14} />
-            <span>Find & Apply</span>
-            {!user.pro && <span className="pro-badge-sm">PRO</span>}
-          </button>
+            <button
+              type="button"
+              className="btn-topbar btn-pro"
+              onClick={() => (user.pro ? setShowSimilarModal(true) : setShowUpgrade(true))}
+              title="Find similar roles and prepare applications"
+            >
+              <Briefcase size={14} />
+              <span>Find & Apply</span>
+              {!user.pro && <span className="pro-badge-sm">PRO</span>}
+            </button>
 
-          <button
-            type="button"
-            className="btn-topbar btn-linkedin"
-            onClick={() => setShowLinkedInModal(true)}
-            title="Optimize your LinkedIn Headline, About, and Top Skills"
-          >
-            <UserCheck size={14} />
-            <span>LinkedIn</span>
-          </button>
+            <button
+              type="button"
+              className="btn-topbar btn-linkedin"
+              onClick={() => setShowLinkedInModal(true)}
+              title="Optimize your LinkedIn Headline, About, and Top Skills"
+            >
+              <UserCheck size={14} />
+              <span>LinkedIn</span>
+            </button>
 
-          <div className="topbar-divider" />
+            <div className="topbar-divider" />
 
-          <button
-            type="button"
-            className="btn-topbar btn-ai"
-            onClick={() => setShowAIModal(true)}
-          >
-            <Sparkles size={14} />
-            <span>AI Tailor</span>
-          </button>
+            <button
+              type="button"
+              className="btn-topbar btn-ai"
+              onClick={() => setShowAIModal(true)}
+            >
+              <Sparkles size={14} />
+              <span>AI Tailor</span>
+            </button>
+          </div>
 
           <div className="export-dropdown" ref={exportMenuRef}>
             <button
@@ -836,7 +883,22 @@ export default function App({ user, onSignOut }: AppProps) {
       </header>
 
       {/* Main 3-Column Workspace */}
-      <main className="workspace">
+      <nav className="pane-switch no-print" aria-label="Sections">
+        {(
+          [
+            ['job', 'Job', null],
+            ['edits', 'Edits', pendingCount],
+            ['resume', 'Resume', null],
+          ] as const
+        ).map(([id, label, count]) => (
+          <button key={id} type="button" aria-pressed={pane === id} onClick={() => setPane(id)}>
+            {label}
+            {count ? <span>{count}</span> : null}
+          </button>
+        ))}
+      </nav>
+
+      <main className={`workspace show-${pane}`}>
         {/* Column 1: Job Description & Resume Input */}
         <section className="pane pane-left no-print">
           <div className="pane-tabs">
@@ -928,7 +990,7 @@ export default function App({ user, onSignOut }: AppProps) {
                   placeholder="Paste any job description here (title, responsibilities, required & preferred skills)..."
                 />
 
-                <ScoreRing analysis={analysis} />
+                <CategoryBars analysis={analysis} />
 
                 <div className="kw-matrix">
                   <div className="kw-matrix-header">
@@ -940,8 +1002,11 @@ export default function App({ user, onSignOut }: AppProps) {
                   </div>
                   <div className="kw-chips">
                     {analysis.keywords.map((kw) => (
-                      <span
+                      <button
                         key={kw.id}
+                        type="button"
+                        disabled={kw.presentInResume}
+                        onClick={() => openKeyword(kw.term)}
                         className={`kw-chip ${kw.presentInResume ? 'kw-ok' : 'kw-miss'}`}
                         title={
                           kw.presentInResume
@@ -952,7 +1017,7 @@ export default function App({ user, onSignOut }: AppProps) {
                         {kw.presentInResume ? <Check size={11} /> : <X size={11} />}
                         <span>{kw.term}</span>
                         {kw.frequency > 1 && <span className="kw-freq">{kw.frequency}x</span>}
-                      </span>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -976,12 +1041,17 @@ export default function App({ user, onSignOut }: AppProps) {
 
         {/* Column 2: Accept / Reject Tailor Queue */}
         <section className="pane pane-center no-print">
+          <MatchScore
+            analysis={analysis}
+            reviewed={resolvedSuggestions.length}
+            pending={pendingCount}
+          />
+
           <div className="pane-header-bar">
             <div>
-              <h2 className="pane-title">Tailor Queue</h2>
+              <h2 className="pane-title">Your edits</h2>
               <p className="pane-subtitle">
-                {pendingCount} {pendingCount === 1 ? 'suggestion' : 'suggestions'} for{' '}
-                <strong>{analysis.jobTitle}</strong>
+                {pendingCount} left for <strong>{analysis.jobTitle}</strong>
               </p>
             </div>
             {allSuggestions.some((s) => s.status === 'pending' && s.importance === 'required') && (
@@ -1023,15 +1093,7 @@ export default function App({ user, onSignOut }: AppProps) {
             </select>
           </div>
 
-          <div className="shortcut-hint">
-            <Keyboard size={13} />
-            <span>
-              Shortcuts: <kbd>A</kbd> Accept · <kbd>R</kbd> Reject · <kbd>↑</kbd>/<kbd>↓</kbd>{' '}
-              Navigate · <kbd>Ctrl+Z</kbd> Undo
-            </span>
-          </div>
-
-          <div className="pane-body suggestions-list">
+          <div className="pane-body suggestions-list" ref={queueRef}>
             {filteredSuggestions.length === 0 ? (
               <div className="empty-state">
                 <CheckCheck size={34} className="empty-icon" />
@@ -1049,13 +1111,27 @@ export default function App({ user, onSignOut }: AppProps) {
                       : 'Suggestions appear here once there is a job to compare your resume with.'
                     : 'Switch filter tabs to view other suggestions.'}
                 </p>
+                {statusFilter === 'pending' && jobDescription.trim() && (
+                  <button
+                    type="button"
+                    className="btn btn-accent"
+                    onClick={() => {
+                      setRightTab('preview');
+                      setPane('resume');
+                      setShowExportMenu(true);
+                    }}
+                  >
+                    <Download size={16} /> Export resume
+                  </button>
+                )}
               </div>
             ) : (
-              filteredSuggestions.map((sug) => (
+              queue.map((sug) => (
                 <SuggestionCard
                   key={sug.id}
                   suggestion={sug}
                   isActive={sug.id === activeSuggestionId}
+                  collapsed={statusFilter === 'pending' && sug.id !== activeSuggestionId}
                   onSelect={() => setActiveSuggestionId(sug.id)}
                   onAccept={handleAccept}
                   onReject={handleReject}
