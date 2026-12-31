@@ -41,7 +41,7 @@ export const ATSXRayView: React.FC<ATSXRayViewProps> = ({ resume, analysis }) =>
         <ScanText size={16} />
         <div>
           <strong>ATS Plain-Text X-Ray</strong>
-          <span>This is how Workday, Taleo, and Greenhouse parse your resume text.</span>
+          <span>The plain text left once layout is stripped away, which is what most applicant tracking systems index.</span>
         </div>
       </div>
 

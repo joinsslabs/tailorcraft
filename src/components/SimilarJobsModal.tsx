@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Search,
   Send,
@@ -17,11 +17,14 @@ import type { ResumeData } from '../types';
 import { searchSimilarRoles, type DiscoveredJob } from '../engine/jobFinder';
 import { analyzeResumeAgainstJD } from '../engine/analyzer';
 import { generateApplicationKit } from '../engine/kitGenerator';
+import { Bookmarklet } from './Bookmarklet';
+import { Modal } from './Modal';
+import { api } from '../lib/api';
 import { downloadResumeDocx } from '../engine/docxExporter';
 import {
   buildMailtoHref,
   extractApplyEmail,
-  generateAutoFillBookmarklet,
+  buildAutoFillBookmarklet,
 } from '../engine/autoApplyHelper';
 
 interface SimilarJobsModalProps {
@@ -48,24 +51,28 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
   const [query, setQuery] = useState(defaultQuery);
   const [loading, setLoading] = useState(false);
   const [jobs, setJobs] = useState<DiscoveredJob[]>([]);
-  const [usedFallback, setUsedFallback] = useState(false);
+  const [searched, setSearched] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [script, setScript] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [openedIds, setOpenedIds] = useState<Set<string>>(() => new Set());
   const [appliedIds, setAppliedIds] = useState<Set<string>>(() => new Set());
 
+  useEffect(() => {
+    api<{ script: string }>('/api/autofill-script')
+      .then((r) => setScript(r.script))
+      .catch((err: Error) => setError(err.message));
+  }, []);
+
   // Applicant quick-fill profile for assisted apply
-  const [workAuth, setWorkAuth] = useState('Authorized to work without sponsorship');
-  const [noticePeriod, setNoticePeriod] = useState('2 weeks');
-  const [salaryExpectation, setSalaryExpectation] = useState('Competitive / Open');
+  const [workAuth, setWorkAuth] = useState('');
+  const [noticePeriod, setNoticePeriod] = useState('');
+  const [salaryExpectation, setSalaryExpectation] = useState('');
 
-  const activeCoverLetter = jobs[0]
-    ? generateApplicationKit(
-        resume,
-        analyzeResumeAgainstJD(resume, jobs[0].description, new Map(), excludedSkills)
-      ).coverLetter
-    : `Dear Hiring Manager,\n\nI am excited to apply for this role. ${resume.summary}\n\nBest regards,\n${resume.name}`;
+  // One bookmark serves many forms, so its letter must not name a particular company.
+  const activeCoverLetter = `Dear Hiring Manager,\n\nI am applying for this role. ${resume.summary}\n\nBest regards,\n${resume.name}`;
 
-  const bookmarkletHref = generateAutoFillBookmarklet({
+  const bookmarkletHref = script && buildAutoFillBookmarklet(script, {
     name: resume.name,
     email: resume.email,
     phone: resume.phone,
@@ -81,10 +88,13 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
   const handleSearch = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setLoading(true);
+    setError(null);
     try {
-      const res = await searchSimilarRoles(query || resume.headline, resume, excludedSkills);
-      setJobs(res.jobs);
-      setUsedFallback(res.usedFallback);
+      setJobs(await searchSimilarRoles(query || resume.headline, resume, excludedSkills));
+      setSelectedIds(new Set());
+      setSearched(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Search failed. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -131,9 +141,13 @@ Name: ${resume.name}
 Email: ${resume.email}
 Phone: ${resume.phone}
 Links: ${resume.links.join(', ')}
-Work Authorization: ${workAuth}
-Notice Period: ${noticePeriod}
-Salary Expectation: ${salaryExpectation}
+${[
+      workAuth && `Work authorization: ${workAuth}`,
+      noticePeriod && `Notice period: ${noticePeriod}`,
+      salaryExpectation && `Salary expectation: ${salaryExpectation}`,
+    ]
+      .filter(Boolean)
+      .join('\n')}
 
 --- COVER LETTER ---
 ${kit.coverLetter}
@@ -141,20 +155,23 @@ ${kit.coverLetter}
 --- RECRUITER OUTREACH ---
 ${kit.recruiterMessage}`;
 
-    await navigator.clipboard.writeText(packet);
-    onNotify(`Copied full application packet for ${job.company}`);
+    try {
+      await navigator.clipboard.writeText(packet);
+      onNotify(`Copied the application packet for ${job.company}`);
+    } catch {
+      onNotify('Your browser blocked clipboard access.');
+    }
   };
 
   return (
-    <div className="modal-backdrop no-print" onClick={onClose}>
-      <div className="modal-card modal-xl" onClick={(e) => e.stopPropagation()}>
+    <Modal label="Find similar roles" className="modal-xl" onClose={onClose}>
         <div className="modal-header">
           <div className="modal-title-wrap">
             <Search size={18} />
-            <h3>Find Similar Roles & Auto-Apply Assistant</h3>
+            <h3>Find similar roles & apply</h3>
             <span className="pro-badge">PRO</span>
           </div>
-          <button type="button" className="btn-icon-close" onClick={onClose}>
+          <button type="button" className="btn-icon-close" aria-label="Close" onClick={onClose}>
             <X size={16} />
           </button>
         </div>
@@ -176,11 +193,8 @@ ${kit.recruiterMessage}`;
           <div className="apply-profile-note">
             <ShieldCheck size={14} />
             <span>
-              <strong>Real Email & Form Auto-Fill:</strong> For email postings, TailorCraft opens
-              your email client pre-filled + downloads your <code>.docx</code>. For external
-              application forms (Greenhouse, Lever, Workday), drag the{' '}
-              <strong>Auto-Fill Form</strong> button below to your browser bookmarks bar and click
-              it on any form page to fill your details automatically!
+              Drag <strong>TailorCraft Auto-Fill</strong> to your bookmarks bar, then click it on an
+              application form to fill in these details. You always review and submit it yourself.
             </span>
           </div>
           <div className="grid-3">
@@ -188,42 +202,40 @@ ${kit.recruiterMessage}`;
               className="input-base"
               value={workAuth}
               onChange={(e) => setWorkAuth(e.target.value)}
-              placeholder="Work Authorization"
+              placeholder="Work authorization" aria-label="Work authorization"
             />
             <input
               className="input-base"
               value={noticePeriod}
               onChange={(e) => setNoticePeriod(e.target.value)}
-              placeholder="Notice Period"
+              placeholder="Notice period" aria-label="Notice period"
             />
             <input
               className="input-base"
               value={salaryExpectation}
               onChange={(e) => setSalaryExpectation(e.target.value)}
-              placeholder="Salary Expectation"
+              placeholder="Salary expectation" aria-label="Salary expectation"
             />
           </div>
           <div className="bookmarklet-row">
-            <a
-              href={bookmarkletHref}
-              className="btn-bookmarklet"
-              onClick={(e) => {
-                e.preventDefault();
-                navigator.clipboard.writeText(bookmarkletHref);
-                onNotify('Copied Auto-Fill bookmarklet! Drag it to your bookmarks bar to use on any job form.');
-              }}
-              title="Drag this button to your Chrome/Edge bookmarks bar, then click it on any job application form!"
-            >
-              <Wand2 size={13} />
-              <span>TailorCraft Auto-Fill Form (Drag to Bookmarks Bar)</span>
-            </a>
+            {bookmarkletHref && (
+              <Bookmarklet
+                href={bookmarkletHref}
+                className="btn-bookmarklet"
+                onCopied={() =>
+                  onNotify('Bookmark code copied. Drag the button to your bookmarks bar, or paste it as a bookmark address.')
+                }
+              >
+                <Wand2 size={13} />
+                <span>TailorCraft Auto-Fill</span>
+              </Bookmarklet>
+            )}
           </div>
         </div>
 
-        {usedFallback && jobs.length > 0 && (
-          <div className="modal-hint-warn">
-            Live job board APIs were unreachable or returned no matches — showing local catalog
-            matches scored against your resume.
+        {error && (
+          <div className="modal-error" role="alert">
+            {error}
           </div>
         )}
 
@@ -248,10 +260,11 @@ ${kit.recruiterMessage}`;
           {jobs.length === 0 && !loading ? (
             <div className="empty-state" style={{ padding: '28px 16px' }}>
               <Sparkles size={28} className="empty-icon" />
-              <h3>Discover matching roles</h3>
+              <h3>{searched ? 'No roles found' : 'Discover matching roles'}</h3>
               <p>
-                Click <strong>Find Similar Roles</strong> above to search live remote & tech job
-                boards and score every role against your current resume.
+                {searched
+                  ? 'Try a shorter or broader job title.'
+                  : 'Search Remotive and Arbeitnow, and see how your current resume scores against each role.'}
               </p>
             </div>
           ) : (
@@ -377,7 +390,6 @@ ${kit.recruiterMessage}`;
             })
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

@@ -9,7 +9,7 @@ interface SuggestionCardProps {
   onSelect: () => void;
   onAccept: (id: string, customText?: string) => void;
   onReject: (id: string) => void;
-  onExcludeKeyword: (keyword: string, id: string) => void;
+  onExcludeKeyword: (keyword: string) => void;
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -64,7 +64,9 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({
           <span className={`imp-pill imp-${suggestion.importance}`}>
             {suggestion.importance === 'required' ? 'Required' : 'Preferred'}
           </span>
-          <span className="impact-pill">+{suggestion.impactScore}% ATS</span>
+          {suggestion.impactScore > 0 && (
+            <span className="impact-pill">+{suggestion.impactScore} match</span>
+          )}
         </div>
         <span className="sug-target">{suggestion.targetLabel}</span>
       </div>
@@ -103,6 +105,7 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({
             className="sug-edit-textarea"
             value={draftText}
             onChange={(e) => setDraftText(e.target.value)}
+            aria-label="Edit suggestion"
             rows={suggestion.type === 'add_skill' ? 1 : 3}
           />
         </div>
@@ -123,6 +126,7 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({
               type="button"
               className="btn-accept"
               onClick={handleAccept}
+              disabled={isEditing && !draftText.trim()}
               title="Accept and apply to resume (Shortcut: A)"
             >
               <Check size={15} />
@@ -142,7 +146,7 @@ export const SuggestionCard: React.FC<SuggestionCardProps> = ({
               className="btn-exclude"
               onClick={(e) => {
                 e.stopPropagation();
-                onExcludeKeyword(suggestion.keyword, suggestion.id);
+                onExcludeKeyword(suggestion.keyword);
               }}
               title="Truthfulness Guardrail: I don't have this skill — never suggest it"
             >

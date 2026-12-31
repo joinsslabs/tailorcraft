@@ -1,4 +1,5 @@
 import type { AnalysisResult, ResumeData } from '../types';
+import { splitJobTitle } from './analyzer';
 
 export interface ApplicationKit {
   coverLetter: string;
@@ -14,9 +15,9 @@ export function generateApplicationKit(
   resume: ResumeData,
   analysis: AnalysisResult
 ): ApplicationKit {
-  const roleParts = analysis.jobTitle.split(/\s*[—–-]\s*/);
-  const roleTitle = roleParts[0]?.trim() || 'this role';
-  const companyName = roleParts[1]?.trim() || 'your team';
+  const { role, company } = splitJobTitle(analysis.jobTitle);
+  const roleTitle = role || 'this role';
+  const companyName = company || 'your team';
 
   const matchedSkills = analysis.keywords
     .filter((k) => k.presentInResume)

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   CheckCheck,
   ChevronDown,
@@ -10,12 +11,12 @@ import {
   RotateCcw,
   Save,
   Sparkles,
-  Wand2,
   Check,
   X,
   FolderOpen,
   Link2,
   ExternalLink,
+  Trash2,
   Upload,
   Columns2,
   Gauge,
@@ -34,10 +35,15 @@ import type {
   TemplateId,
 } from './types';
 import { SAMPLE_PRESETS } from './data/samples';
-import { analyzeResumeAgainstJD, detectWeakBullets } from './engine/analyzer';
+import { analyzeResumeAgainstJD, detectWeakBullets, splitJobTitle } from './engine/analyzer';
 import { generateAISuggestions } from './engine/aiEnhancer';
-import { resumeToMarkdown, resumeToPlainText } from './engine/resumeParser';
-import { downloadResumeDocx } from './engine/docxExporter';
+import {
+  findPlaceholders,
+  normalizeResume,
+  resumeToMarkdown,
+  resumeToPlainText,
+} from './engine/resumeParser';
+import { downloadResumeDocx, saveBlob } from './engine/docxExporter';
 import { ScoreRing } from './components/ScoreRing';
 import { SuggestionCard } from './components/SuggestionCard';
 import { ResumePreview } from './components/ResumePreview';
@@ -47,17 +53,69 @@ import { ATSXRayView } from './components/ATSXRayView';
 import { ApplicationKitView } from './components/ApplicationKitView';
 import { SimilarJobsModal } from './components/SimilarJobsModal';
 import { LinkedInMakeoverModal } from './components/LinkedInMakeoverModal';
+import { AccountMenu } from './components/AccountMenu';
+import { Bookmarklet } from './components/Bookmarklet';
+import { LogoMark } from './components/Logo';
+import { Modal } from './components/Modal';
+import { UpgradeModal } from './components/UpgradeModal';
+import type { User } from './lib/account';
+import { api } from './lib/api';
+import { userStorage } from './lib/storage';
 import type { DiscoveredJob } from './engine/jobFinder';
 import { generateGrabJobBookmarklet } from './engine/autoApplyHelper';
 
-const STORAGE_SESSIONS_KEY = 'tailorcraft_sessions_v1';
-const STORAGE_AI_KEY = 'tailorcraft_ai_settings_v1';
-const STORAGE_EXCLUDED_KEY = 'tailorcraft_excluded_v1';
-const STORAGE_MASTER_KEY = 'tailorcraft_master_bullets_v1';
+// Keys used before accounts existed.
+const LEGACY = {
+  sessions: 'tailorcraft_sessions_v1',
+  ai: 'tailorcraft_ai_settings_v1',
+  excluded: 'tailorcraft_excluded_v1',
+  master: 'tailorcraft_master_bullets_v1',
+};
+const MAX_SESSIONS = 50;
+const grabJobBookmarklet = generateGrabJobBookmarklet();
+
+const BLANK_RESUME = normalizeResume({
+  skills: [{ id: 'sk-1', category: 'Core Skills', items: [] }],
+});
+
+interface Draft {
+  jobUrl: string;
+  jobDescription: string;
+  resume: ResumeData;
+  template: TemplateId;
+  accentColor: string;
+}
+
+/** Applies one suggestion in place and returns the ids to highlight. */
+function applySuggestion(resume: ResumeData, sug: TailorSuggestion, text: string): string[] {
+  if (sug.type === 'enhance_summary') {
+    resume.summary = text;
+    return ['summary'];
+  }
+  if (sug.type === 'add_skill') {
+    const skill = text.trim();
+    const category = sug.targetSkillCategory || 'Core Skills';
+    const group =
+      resume.skills.find((g) => g.id === sug.targetSkillGroupId) ??
+      resume.skills.find((g) => g.category === category);
+    if (!group) {
+      resume.skills.push({ id: `sk-${crypto.randomUUID()}`, category, items: [skill] });
+    } else if (!group.items.some((i) => i.toLowerCase() === skill.toLowerCase())) {
+      group.items.push(skill);
+    }
+    return [`skill:${skill.toLowerCase()}`];
+  }
+  const bullet = resume.experience
+    .find((e) => e.id === sug.targetExperienceId)
+    ?.bullets.find((b) => b.id === sug.targetBulletId);
+  if (!bullet) return [];
+  bullet.text = text;
+  return [bullet.id];
+}
 
 const ACCENT_COLORS = [
+  { name: 'Bottle', value: '#17614f' },
   { name: 'Indigo', value: '#4f46e5' },
-  { name: 'Emerald', value: '#059669' },
   { name: 'Slate', value: '#1e293b' },
   { name: 'Royal', value: '#2563eb' },
   { name: 'Burgundy', value: '#9f1239' },
@@ -69,14 +127,31 @@ interface HistorySnapshot {
   statusMap: [string, 'pending' | 'accepted' | 'rejected'][];
 }
 
-export function App() {
-  const defaultPreset = SAMPLE_PRESETS[0];
+interface AppProps {
+  user: User;
+  onSignOut: () => Promise<void>;
+}
 
-  const [jobUrl, setJobUrl] = useState<string>('');
-  const [jobDescription, setJobDescription] = useState<string>(defaultPreset.jobDescription);
-  const [resume, setResume] = useState<ResumeData>(defaultPreset.resume);
-  const [template, setTemplate] = useState<TemplateId>('modern');
-  const [accentColor, setAccentColor] = useState<string>('#4f46e5');
+export default function App({ user, onSignOut }: AppProps) {
+  const [store] = useState(() => userStorage(user.id));
+  const [draft] = useState<Draft>(() => {
+    const saved = store.read<Draft | null>('draft', null);
+    return saved
+      ? { ...saved, resume: normalizeResume(saved.resume) }
+      : {
+          jobUrl: '',
+          jobDescription: SAMPLE_PRESETS[0].jobDescription,
+          resume: SAMPLE_PRESETS[0].resume,
+          template: 'modern',
+          accentColor: ACCENT_COLORS[0].value,
+        };
+  });
+
+  const [jobUrl, setJobUrl] = useState<string>(draft.jobUrl);
+  const [jobDescription, setJobDescription] = useState<string>(draft.jobDescription);
+  const [resume, setResume] = useState<ResumeData>(draft.resume);
+  const [template, setTemplate] = useState<TemplateId>(draft.template);
+  const [accentColor, setAccentColor] = useState<string>(draft.accentColor);
 
   const [leftTab, setLeftTab] = useState<'jd' | 'resume'>('jd');
   const [rightTab, setRightTab] = useState<'preview' | 'xray' | 'kit'>('preview');
@@ -85,12 +160,13 @@ export function App() {
   const [showCompareModal, setShowCompareModal] = useState<boolean>(false);
   const [showSimilarModal, setShowSimilarModal] = useState<boolean>(false);
   const [showLinkedInModal, setShowLinkedInModal] = useState<boolean>(false);
+  const [showUpgrade, setShowUpgrade] = useState<boolean>(false);
   const [trackerFilter, setTrackerFilter] = useState<'all' | ApplicationStatus>('all');
   const [statusFilter, setStatusFilter] = useState<'pending' | 'all' | 'accepted' | 'rejected'>(
     'pending'
   );
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
-  const [activeSuggestionId, setActiveSuggestionId] = useState<string | null>(null);
+  const [selectedId, setActiveSuggestionId] = useState<string | null>(null);
 
   // Track resolved (accepted/rejected) suggestions and status map
   const [statusMap, setStatusMap] = useState<Map<string, 'pending' | 'accepted' | 'rejected'>>(
@@ -120,60 +196,53 @@ export function App() {
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
-  const [aiSettings, setAiSettings] = useState<AISettings>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_AI_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // ignore
-    }
-    return { provider: 'groq', apiKey: '', model: 'llama-3.3-70b-versatile' };
-  });
+  const [aiSettings, setAiSettings] = useState<AISettings>(() =>
+    store.read('ai', { provider: 'groq', apiKey: '', model: 'llama-3.3-70b-versatile' }, LEGACY.ai)
+  );
+  const [savedSessions, setSavedSessions] = useState<SavedSession[]>(() =>
+    store.read('sessions', [], LEGACY.sessions)
+  );
+  const [excludedSkills, setExcludedSkills] = useState<string[]>(() =>
+    store.read('excluded', [], LEGACY.excluded)
+  );
+  const [masterBullets, setMasterBullets] = useState<MasterBullet[]>(() =>
+    store.read('master', [], LEGACY.master)
+  );
 
-  const [savedSessions, setSavedSessions] = useState<SavedSession[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_SESSIONS_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // ignore
-    }
-    return [];
-  });
-
-  const [excludedSkills, setExcludedSkills] = useState<string[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_EXCLUDED_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // ignore
-    }
-    return [];
-  });
-
-  const [masterBullets, setMasterBullets] = useState<MasterBullet[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_MASTER_KEY);
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // ignore
-    }
-    return [
-      {
-        id: 'mb-1',
-        roleTag: 'Performance',
-        text: 'Reduced p95 API latency by 42% using Redis caching and SQL query indexing across 50M+ monthly requests.',
-      },
-      {
-        id: 'mb-2',
-        roleTag: 'Leadership',
-        text: 'Mentored 4 engineers through architecture reviews, improving sprint predictability and CI/CD deployment frequency by 2x.',
-      },
-    ];
-  });
-
+  const toastTimer = useRef<number>(undefined);
   const showToast = useCallback((msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 2600);
+    window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const persist = useCallback(
+    (name: string, value: unknown) => {
+      if (!store.write(name, value)) {
+        showToast('This browser’s storage is full or blocked, so your work is not being saved.');
+      }
+    },
+    [store, showToast]
+  );
+
+  // Keep the current work across reloads.
+  useEffect(() => {
+    const save = () =>
+      persist('draft', { jobUrl, jobDescription, resume, template, accentColor } satisfies Draft);
+    const timer = window.setTimeout(save, 400);
+    window.addEventListener('pagehide', save);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pagehide', save);
+    };
+  }, [persist, jobUrl, jobDescription, resume, template, accentColor]);
+
+  /** Suggestions belong to one resume and job, so a new one of either starts a clean queue. */
+  const resetQueue = useCallback(() => {
+    setStatusMap(new Map());
+    setResolvedSuggestions([]);
+    setAiSuggestions([]);
+    setHistory([]);
   }, []);
 
   const flashHighlight = useCallback((ids: string[]) => {
@@ -193,11 +262,12 @@ export function App() {
     const pendingEngine = analysis.suggestions.filter(
       (s) => !statusMap.has(s.id) || statusMap.get(s.id) === 'pending'
     );
+    const excluded = new Set(excludedSkills.map((s) => s.toLowerCase()));
     const pendingAI = aiSuggestions.filter(
-      (s) => !statusMap.has(s.id) || statusMap.get(s.id) === 'pending'
+      (s) => !statusMap.has(s.id) && !excluded.has(s.keyword.toLowerCase())
     );
     return [...pendingAI, ...pendingEngine, ...resolvedSuggestions];
-  }, [analysis.suggestions, aiSuggestions, resolvedSuggestions, statusMap]);
+  }, [analysis.suggestions, aiSuggestions, resolvedSuggestions, statusMap, excludedSkills]);
 
   const filteredSuggestions = useMemo(() => {
     return allSuggestions.filter((s) => {
@@ -212,15 +282,10 @@ export function App() {
     [allSuggestions]
   );
 
-  // Keep activeSuggestionId synced
-  useEffect(() => {
-    if (
-      filteredSuggestions.length > 0 &&
-      (!activeSuggestionId || !filteredSuggestions.some((s) => s.id === activeSuggestionId))
-    ) {
-      setActiveSuggestionId(filteredSuggestions[0].id);
-    }
-  }, [filteredSuggestions, activeSuggestionId]);
+  // Fall back to the first card once the selected one has left the list.
+  const activeSuggestionId = filteredSuggestions.some((s) => s.id === selectedId)
+    ? selectedId
+    : (filteredSuggestions[0]?.id ?? null);
 
   const pushHistory = useCallback(() => {
     setHistory((prev) => [
@@ -234,62 +299,28 @@ export function App() {
   }, [resume, resolvedSuggestions, statusMap]);
 
   const handleUndo = useCallback(() => {
-    setHistory((prev) => {
-      if (prev.length === 0) return prev;
-      const last = prev[prev.length - 1];
-      setResume(last.resume);
-      setResolvedSuggestions(last.resolvedSuggestions);
-      setStatusMap(new Map(last.statusMap));
-      showToast('Undid last action');
-      return prev.slice(0, -1);
-    });
-  }, [showToast]);
-
-  const applySuggestionToResume = useCallback(
-    (sug: TailorSuggestion, finalAfterText: string): { nextResume: ResumeData; flash: string[] } => {
-      const next = structuredClone(resume);
-      const flash: string[] = [];
-
-      if (sug.type === 'enhance_summary') {
-        next.summary = finalAfterText;
-        flash.push('summary');
-      } else if (sug.type === 'add_skill') {
-        const skillName = finalAfterText.trim();
-        const existingGroup = next.skills.find((g) => g.id === sug.targetSkillGroupId);
-        if (existingGroup) {
-          if (!existingGroup.items.some((i) => i.toLowerCase() === skillName.toLowerCase())) {
-            existingGroup.items.push(skillName);
-          }
-        } else {
-          next.skills.push({
-            id: `sk-${Date.now()}`,
-            category: sug.targetSkillCategory || 'Core Skills',
-            items: [skillName],
-          });
-        }
-        flash.push(`skill:${skillName.toLowerCase()}`);
-      } else if (sug.type === 'rewrite_bullet' && sug.targetExperienceId && sug.targetBulletId) {
-        const exp = next.experience.find((e) => e.id === sug.targetExperienceId);
-        const bullet = exp?.bullets.find((b) => b.id === sug.targetBulletId);
-        if (bullet) {
-          bullet.text = finalAfterText;
-          flash.push(bullet.id);
-        }
-      }
-
-      return { nextResume: next, flash };
-    },
-    [resume]
-  );
+    const last = history.at(-1);
+    if (!last) return;
+    setHistory(history.slice(0, -1));
+    setResume(last.resume);
+    setResolvedSuggestions(last.resolvedSuggestions);
+    setStatusMap(new Map(last.statusMap));
+    showToast('Undid last action');
+  }, [history, showToast]);
 
   const handleAccept = useCallback(
     (id: string, customText?: string) => {
       const sug = allSuggestions.find((s) => s.id === id);
       if (!sug || sug.status !== 'pending') return;
 
-      pushHistory();
       const finalAfterText = customText ?? sug.afterText;
-      const { nextResume, flash } = applySuggestionToResume(sug, finalAfterText);
+      const nextResume = structuredClone(resume);
+      const flash = applySuggestion(nextResume, sug, finalAfterText);
+      if (flash.length === 0) {
+        showToast('That line is no longer in your resume.');
+        return;
+      }
+      pushHistory();
 
       setResume(nextResume);
       setStatusMap((prev) => {
@@ -304,7 +335,7 @@ export function App() {
       flashHighlight(flash);
       showToast(`Applied "${sug.keyword}" to your resume`);
     },
-    [allSuggestions, pushHistory, applySuggestionToResume, flashHighlight, showToast]
+    [allSuggestions, resume, pushHistory, flashHighlight, showToast]
   );
 
   const handleReject = useCallback(
@@ -328,39 +359,22 @@ export function App() {
       (s) => s.status === 'pending' && s.importance === 'required'
     );
     if (targets.length === 0) return;
+    if (
+      !window.confirm(
+        `Apply ${targets.length} suggestions at once? Each one says you have that skill or experience, so only continue if they are all true. You can undo this.`
+      )
+    ) {
+      return;
+    }
 
     pushHistory();
-    let workingResume = structuredClone(resume);
+    const workingResume = structuredClone(resume);
     const flashes: string[] = [];
     const newResolved: TailorSuggestion[] = [];
     const nextMap = new Map(statusMap);
 
     for (const sug of targets) {
-      if (sug.type === 'enhance_summary') {
-        workingResume.summary = sug.afterText;
-        flashes.push('summary');
-      } else if (sug.type === 'add_skill') {
-        const grp = workingResume.skills.find((g) => g.id === sug.targetSkillGroupId);
-        if (grp) {
-          if (!grp.items.some((i) => i.toLowerCase() === sug.afterText.toLowerCase())) {
-            grp.items.push(sug.afterText);
-          }
-        } else {
-          workingResume.skills.push({
-            id: `sk-${Date.now()}-${Math.random()}`,
-            category: sug.targetSkillCategory || 'Core Skills',
-            items: [sug.afterText],
-          });
-        }
-        flashes.push(`skill:${sug.afterText.toLowerCase()}`);
-      } else if (sug.type === 'rewrite_bullet' && sug.targetExperienceId && sug.targetBulletId) {
-        const exp = workingResume.experience.find((e) => e.id === sug.targetExperienceId);
-        const bullet = exp?.bullets.find((b) => b.id === sug.targetBulletId);
-        if (bullet) {
-          bullet.text = sug.afterText;
-          flashes.push(bullet.id);
-        }
-      }
+      flashes.push(...applySuggestion(workingResume, sug, sug.afterText));
       nextMap.set(sug.id, 'accepted');
       newResolved.push({ ...sug, status: 'accepted' });
     }
@@ -369,7 +383,7 @@ export function App() {
     setStatusMap(nextMap);
     setResolvedSuggestions((prev) => [...newResolved, ...prev]);
     flashHighlight(flashes);
-    showToast(`Applied ${targets.length} high-impact suggestions!`);
+    showToast(`Applied ${targets.length} suggestions`);
   };
 
   // Keyboard shortcuts when not typing in an input/textarea
@@ -377,12 +391,15 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (document.querySelector('dialog[open]')) return;
 
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         handleUndo();
         return;
       }
+      // Leave browser shortcuts such as Ctrl+R and Ctrl+A alone.
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       if (e.key.toLowerCase() === 'a' && activeSuggestionId) {
         e.preventDefault();
@@ -407,29 +424,49 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeSuggestionId, filteredSuggestions, handleAccept, handleReject, handleUndo]);
 
+  const replaceResume = useCallback(
+    (next: ResumeData) => {
+      setResume(next);
+      resetQueue();
+    },
+    [resetQueue]
+  );
+
   const loadPreset = (presetId: string) => {
+    const isSample = SAMPLE_PRESETS.some(
+      (p) => p.resume.name === resume.name && p.resume.email === resume.email
+    );
+    const isBlank = !resume.name && resume.experience.length === 0;
+    if (
+      !isSample &&
+      !isBlank &&
+      !window.confirm('This replaces the resume you are working on. Save it first if you need it. Continue?')
+    ) {
+      return;
+    }
     const found = SAMPLE_PRESETS.find((p) => p.id === presetId);
-    if (!found) return;
-    setJobDescription(found.jobDescription);
-    setResume(structuredClone(found.resume));
-    setStatusMap(new Map());
-    setResolvedSuggestions([]);
-    setAiSuggestions([]);
-    setHistory([]);
-    showToast(`Loaded "${found.label}" sample`);
+    replaceResume(structuredClone(found?.resume ?? BLANK_RESUME));
+    setJobUrl('');
+    setJobDescription(found?.jobDescription ?? '');
+    if (!found) setLeftTab('resume');
+    showToast(found ? `Loaded the ${found.label} sample` : 'Started a blank resume');
   };
 
   const handleRunAITailor = async () => {
     setAiLoading(true);
     setAiError(null);
     try {
-      localStorage.setItem(STORAGE_AI_KEY, JSON.stringify(aiSettings));
+      persist('ai', aiSettings);
       const missing = analysis.keywords.filter((k) => !k.presentInResume);
       const generated = await generateAISuggestions(resume, jobDescription, missing, aiSettings);
       setAiSuggestions(generated);
       setShowAIModal(false);
       setStatusFilter('pending');
-      showToast(`Generated ${generated.length} AI-tailored suggestions`);
+      showToast(
+        generated.length
+          ? `Added ${generated.length} AI suggestions`
+          : 'No AI suggestions this time. Your resume already covers the main keywords.'
+      );
     } catch (err) {
       setAiError(err instanceof Error ? err.message : 'Failed to generate AI suggestions');
     } finally {
@@ -439,7 +476,7 @@ export function App() {
 
   const handleSaveSession = () => {
     const newSession: SavedSession = {
-      id: `sess-${Date.now()}`,
+      id: `sess-${crypto.randomUUID()}`,
       name: analysis.jobTitle || 'Tailored Resume',
       jobUrl: jobUrl.trim() || undefined,
       status: 'draft',
@@ -449,9 +486,13 @@ export function App() {
       template,
       accentColor,
     };
-    const next = [newSession, ...savedSessions].slice(0, 20);
+    if (savedSessions.length >= MAX_SESSIONS) {
+      showToast(`You have ${MAX_SESSIONS} saved applications. Delete one to save another.`);
+      return;
+    }
+    const next = [newSession, ...savedSessions];
     setSavedSessions(next);
-    localStorage.setItem(STORAGE_SESSIONS_KEY, JSON.stringify(next));
+    persist('sessions', next);
     showToast(`Saved "${newSession.name}"`);
   };
 
@@ -462,7 +503,14 @@ export function App() {
         : s
     );
     setSavedSessions(next);
-    localStorage.setItem(STORAGE_SESSIONS_KEY, JSON.stringify(next));
+    persist('sessions', next);
+  };
+
+  const handleDeleteSession = (sess: SavedSession) => {
+    if (!window.confirm(`Delete "${sess.name}"? This can't be undone.`)) return;
+    const next = savedSessions.filter((s) => s.id !== sess.id);
+    setSavedSessions(next);
+    persist('sessions', next);
   };
 
   const handleFetchJobUrl = async () => {
@@ -472,22 +520,17 @@ export function App() {
     }
     setFetchingJob(true);
     try {
-      const res = await fetch(`/api/fetch-job?url=${encodeURIComponent(jobUrl.trim())}`);
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to fetch job posting');
-      }
-      if (data.originalUrl && typeof data.originalUrl === 'string') {
-        setJobUrl(data.originalUrl);
-      }
-      if (data.description) {
-        setJobDescription(data.description);
-        showToast(
-          data.originalUrl
-            ? 'Found original job link & fetched description!'
-            : 'Fetched job description from link!'
-        );
-      }
+      const data = await api<{ description: string; originalUrl?: string }>(
+        `/api/fetch-job?url=${encodeURIComponent(jobUrl.trim())}`
+      );
+      if (data.originalUrl) setJobUrl(data.originalUrl);
+      setJobDescription(data.description);
+      resetQueue();
+      showToast(
+        data.originalUrl
+          ? 'Loaded the job and found the original posting'
+          : 'Loaded the job description'
+      );
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not fetch URL');
     } finally {
@@ -496,37 +539,32 @@ export function App() {
   };
 
   const handleExcludeKeyword = useCallback(
-    (keyword: string, suggestionId: string) => {
+    (keyword: string) => {
       const next = Array.from(new Set([...excludedSkills, keyword]));
       setExcludedSkills(next);
-      localStorage.setItem(STORAGE_EXCLUDED_KEY, JSON.stringify(next));
-      setStatusMap((prev) => {
-        const m = new Map(prev);
-        m.set(suggestionId, 'rejected');
-        return m;
-      });
-      showToast(`Excluded "${keyword}" — won't suggest it again`);
+      persist('excluded', next);
+      showToast(`Won't suggest "${keyword}" again`);
     },
-    [excludedSkills, showToast]
+    [excludedSkills, persist, showToast]
   );
 
   const handleRemoveExcluded = (skill: string) => {
     const next = excludedSkills.filter((s) => s !== skill);
     setExcludedSkills(next);
-    localStorage.setItem(STORAGE_EXCLUDED_KEY, JSON.stringify(next));
+    persist('excluded', next);
   };
 
   const handleAddMasterBullet = (roleTag: string, text: string) => {
     const next = [{ id: `mb-${Date.now()}`, roleTag, text }, ...masterBullets];
     setMasterBullets(next);
-    localStorage.setItem(STORAGE_MASTER_KEY, JSON.stringify(next));
+    persist('master', next);
     showToast('Saved bullet to Master Bank');
   };
 
   const handleRemoveMasterBullet = (id: string) => {
     const next = masterBullets.filter((b) => b.id !== id);
     setMasterBullets(next);
-    localStorage.setItem(STORAGE_MASTER_KEY, JSON.stringify(next));
+    persist('master', next);
   };
 
   const handleApplyQuantBullet = (expId: string, bulletId: string, newText: string) => {
@@ -549,20 +587,38 @@ export function App() {
   const handleLoadSession = (sess: SavedSession) => {
     setJobUrl(sess.jobUrl || '');
     setJobDescription(sess.jobDescription);
-    setResume(sess.resume);
+    setResume(normalizeResume(sess.resume));
     setTemplate(sess.template);
     setAccentColor(sess.accentColor);
-    setStatusMap(new Map());
-    setResolvedSuggestions([]);
-    setAiSuggestions([]);
-    setHistory([]);
+    resetQueue();
     setShowSessionsModal(false);
     showToast(`Loaded "${sess.name}"`);
   };
 
   const copyText = async (content: string, label: string) => {
-    await navigator.clipboard.writeText(content);
-    showToast(`Copied ${label} to clipboard`);
+    try {
+      await navigator.clipboard.writeText(content);
+      showToast(`Copied ${label}`);
+    } catch {
+      showToast('Your browser blocked clipboard access.');
+    }
+  };
+
+  /** Runs an export unless unfilled metric placeholders would go out with it. */
+  const exportAs = async (run: () => void | Promise<void>) => {
+    setShowExportMenu(false);
+    const gaps = findPlaceholders(resume);
+    if (
+      gaps.length > 0 &&
+      !window.confirm(`Your resume still contains ${gaps.join(' and ')}. Export it anyway?`)
+    ) {
+      return;
+    }
+    try {
+      await run();
+    } catch {
+      showToast('The export failed. Please try again.');
+    }
   };
 
   return (
@@ -570,27 +626,25 @@ export function App() {
       {/* Top Navigation Bar */}
       <header className="topbar no-print">
         <div className="topbar-left">
-          <div className="brand">
-            <div className="brand-icon">
-              <Wand2 size={16} />
-            </div>
-            <div className="brand-text">
-              <span className="brand-name">TailorCraft</span>
-              <span className="brand-tag">ATS Studio</span>
-            </div>
-          </div>
+          <a className="brand" href="/" aria-label="TailorCraft home">
+            <LogoMark size={30} />
+            <span className="logo-word">TailorCraft</span>
+          </a>
 
           <div className="preset-bar">
-            <span className="preset-label">Sample:</span>
             <select
               className="select-topbar"
-              defaultValue={defaultPreset.id}
+              value=""
               onChange={(e) => loadPreset(e.target.value)}
-              aria-label="Load sample preset"
+              aria-label="Start from a sample or a blank resume"
             >
+              <option value="" disabled>
+                Start from…
+              </option>
+              <option value="blank">Blank resume</option>
               {SAMPLE_PRESETS.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.roleTag} ({p.label})
+                  Sample: {p.label}
                 </option>
               ))}
             </select>
@@ -648,12 +702,12 @@ export function App() {
           <button
             type="button"
             className="btn-topbar btn-pro"
-            onClick={() => setShowSimilarModal(true)}
-            title="Pro: Find similar roles & prepare auto-apply packets"
+            onClick={() => (user.pro ? setShowSimilarModal(true) : setShowUpgrade(true))}
+            title="Find similar roles and prepare applications"
           >
             <Briefcase size={14} />
             <span>Find & Apply</span>
-            <span className="pro-badge-sm">PRO</span>
+            {!user.pro && <span className="pro-badge-sm">PRO</span>}
           </button>
 
           <button
@@ -694,10 +748,11 @@ export function App() {
                 <button
                   type="button"
                   className="export-menu-item"
-                  onClick={() => {
-                    setShowExportMenu(false);
+                  onClick={() => exportAs(() => {
+                    // Only the preview tab is laid out for paper.
+                    flushSync(() => setRightTab('preview'));
                     window.print();
-                  }}
+                  })}
                 >
                   <Download size={14} />
                   <div>
@@ -708,11 +763,10 @@ export function App() {
                 <button
                   type="button"
                   className="export-menu-item"
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    downloadResumeDocx(resume, accentColor);
-                    showToast('Downloaded .docx resume');
-                  }}
+                  onClick={() => exportAs(async () => {
+                    await downloadResumeDocx(resume, accentColor);
+                    showToast('Downloaded Word resume');
+                  })}
                 >
                   <FileText size={14} />
                   <div>
@@ -724,10 +778,7 @@ export function App() {
                 <button
                   type="button"
                   className="export-menu-item"
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    copyText(resumeToMarkdown(resume), 'Markdown');
-                  }}
+                  onClick={() => exportAs(() => copyText(resumeToMarkdown(resume), 'Markdown'))}
                 >
                   <Copy size={14} />
                   <div>
@@ -738,10 +789,7 @@ export function App() {
                 <button
                   type="button"
                   className="export-menu-item"
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    copyText(resumeToPlainText(resume), 'Plain Text');
-                  }}
+                  onClick={() => exportAs(() => copyText(resumeToPlainText(resume), 'Plain Text'))}
                 >
                   <FileText size={14} />
                   <div>
@@ -749,9 +797,33 @@ export function App() {
                     <span>For web forms & ATS paste</span>
                   </div>
                 </button>
+                <button
+                  type="button"
+                  className="export-menu-item"
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    saveBlob(
+                      new Blob([JSON.stringify(resume, null, 2)], { type: 'application/json' }),
+                      'tailorcraft-resume.json'
+                    );
+                  }}
+                >
+                  <Save size={14} />
+                  <div>
+                    <strong>Download backup (.json)</strong>
+                    <span>Upload it here again on any device</span>
+                  </div>
+                </button>
               </div>
             )}
           </div>
+
+          <AccountMenu
+            user={user}
+            onUpgrade={() => setShowUpgrade(true)}
+            onSignOut={onSignOut}
+            onNotify={showToast}
+          />
         </div>
       </header>
 
@@ -813,19 +885,16 @@ export function App() {
                     )}
                   </div>
                   <div className="grab-hint-row">
-                    <span>Site blocks bots (403)?</span>
-                    <a
-                      href={generateGrabJobBookmarklet()}
+                    <span>Site blocked? Drag this to your bookmarks:</span>
+                    <Bookmarklet
+                      href={grabJobBookmarklet}
                       className="grab-bookmarklet-link"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        navigator.clipboard.writeText(generateGrabJobBookmarklet());
-                        showToast('Copied "Grab JD" bookmarklet — drag to your bookmarks bar!');
-                      }}
-                      title="Drag to your bookmarks bar, then click it on ANY open job tab (LinkedIn, Indeed, etc.) to copy the JD!"
+                      onCopied={() =>
+                        showToast('Bookmark code copied. Drag the link to your bookmarks bar, or paste it as a bookmark address.')
+                      }
                     >
-                      Grab JD from Any Tab
-                    </a>
+                      Grab JD bookmark
+                    </Bookmarklet>
                   </div>
                 </div>
 
@@ -834,13 +903,18 @@ export function App() {
                   <button
                     type="button"
                     className="btn-ghost-xs"
-                    onClick={() => setJobDescription('')}
+                    onClick={() => {
+                      setJobDescription('');
+                      setJobUrl('');
+                      resetQueue();
+                    }}
                   >
                     Clear
                   </button>
                 </div>
                 <textarea
                   className="jd-textarea"
+                  aria-label="Job description"
                   value={jobDescription}
                   onChange={(e) => setJobDescription(e.target.value)}
                   placeholder="Paste any job description here (title, responsibilities, required & preferred skills)..."
@@ -879,6 +953,7 @@ export function App() {
               <ResumeEditor
                 resume={resume}
                 onChange={setResume}
+                onReplace={replaceResume}
                 onNotify={showToast}
                 excludedSkills={excludedSkills}
                 onRemoveExcluded={handleRemoveExcluded}
@@ -897,11 +972,11 @@ export function App() {
             <div>
               <h2 className="pane-title">Tailor Queue</h2>
               <p className="pane-subtitle">
-                {pendingCount} pending {pendingCount === 1 ? 'suggestion' : 'suggestions'} for{' '}
+                {pendingCount} {pendingCount === 1 ? 'suggestion' : 'suggestions'} for{' '}
                 <strong>{analysis.jobTitle}</strong>
               </p>
             </div>
-            {pendingCount > 0 && (
+            {allSuggestions.some((s) => s.status === 'pending' && s.importance === 'required') && (
               <button
                 type="button"
                 className="btn-accept-all"
@@ -954,12 +1029,16 @@ export function App() {
                 <CheckCheck size={34} className="empty-icon" />
                 <h3>
                   {statusFilter === 'pending'
-                    ? 'All caught up!'
+                    ? jobDescription.trim()
+                      ? 'All caught up'
+                      : 'Paste a job description to start'
                     : 'No suggestions in this filter'}
                 </h3>
                 <p>
                   {statusFilter === 'pending'
-                    ? 'You have reviewed every keyword suggestion. Export your tailored resume or paste another job description.'
+                    ? jobDescription.trim()
+                      ? 'There are no suggestions left to review. Export your resume, or paste another job description.'
+                      : 'Suggestions appear here once there is a job to compare your resume with.'
                     : 'Switch filter tabs to view other suggestions.'}
                 </p>
               </div>
@@ -1062,6 +1141,8 @@ export function App() {
                     style={{ backgroundColor: c.value }}
                     onClick={() => setAccentColor(c.value)}
                     title={c.name}
+                    aria-label={`${c.name} accent`}
+                    aria-pressed={accentColor === c.value}
                   />
                 ))}
               </div>
@@ -1079,6 +1160,7 @@ export function App() {
                 showPageGuide={true}
               />
               <CoverLetterPreview
+                key={analysis.jobTitle}
                 resume={resume}
                 analysis={analysis}
                 template={template}
@@ -1092,7 +1174,7 @@ export function App() {
             </div>
           ) : (
             <div className="pane-body">
-              <ApplicationKitView resume={resume} analysis={analysis} onCopy={copyText} />
+              <ApplicationKitView key={analysis.jobTitle} resume={resume} analysis={analysis} onCopy={copyText} />
             </div>
           )}
         </section>
@@ -1100,26 +1182,26 @@ export function App() {
 
       {/* AI Settings Modal */}
       {showAIModal && (
-        <div className="modal-backdrop no-print" onClick={() => setShowAIModal(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+        <Modal label="AI rewrite settings" onClose={() => setShowAIModal(false)}>
             <div className="modal-header">
               <div className="modal-title-wrap">
                 <Sparkles size={18} />
-                <h3>AI Deep Tailor (Optional)</h3>
+                <h3>AI rewrites (optional)</h3>
               </div>
               <button
                 type="button"
                 className="btn-icon-close"
+                aria-label="Close"
                 onClick={() => setShowAIModal(false)}
               >
                 <X size={16} />
               </button>
             </div>
             <p className="modal-desc">
-              TailorCraft works 100% offline with its built-in NLP engine. For LLM-crafted bullet
-              rewrites, choose a <strong>free Llama</strong> provider (Groq, OpenRouter{' '}
-              <code>:free</code>, or Local Ollama with no API key) or Gemini/OpenAI. Keys stay in
-              your browser’s <code>localStorage</code>.
+              The built-in suggestions don’t use AI. For fuller rewrites, connect your own provider:
+              Groq and OpenRouter have free Llama models, and Ollama runs on your computer without a
+              key. Your resume and the job description are sent to the provider you pick. Your key is
+              stored only in this browser.
             </p>
 
             <div className="modal-form">
@@ -1198,19 +1280,18 @@ export function App() {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Saved Sessions / Application Tracker Modal */}
       {showSessionsModal && (
-        <div className="modal-backdrop no-print" onClick={() => setShowSessionsModal(false)}>
-          <div className="modal-card modal-wide" onClick={(e) => e.stopPropagation()}>
+        <Modal label="Saved applications" className="modal-wide" onClose={() => setShowSessionsModal(false)}>
             <div className="modal-header">
               <h3>Application Tracker & Saved Resumes</h3>
               <button
                 type="button"
                 className="btn-icon-close"
+                aria-label="Close"
                 onClick={() => setShowSessionsModal(false)}
               >
                 <X size={16} />
@@ -1257,6 +1338,7 @@ export function App() {
                       </div>
                       <select
                         className="select-sm"
+                        aria-label={`Status of ${s.name}`}
                         value={s.status || 'draft'}
                         onChange={(e) =>
                           handleUpdateSessionStatus(s.id, e.target.value as ApplicationStatus)
@@ -1274,23 +1356,30 @@ export function App() {
                       >
                         Load
                       </button>
+                      <button
+                        type="button"
+                        className="btn-icon-danger"
+                        aria-label={`Delete ${s.name}`}
+                        onClick={() => handleDeleteSession(s)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
                     </div>
                   ))}
               </div>
             )}
-          </div>
-        </div>
+        </Modal>
       )}
 
       {/* Side-by-Side Job Comparison Modal */}
       {showCompareModal && (
-        <div className="modal-backdrop no-print" onClick={() => setShowCompareModal(false)}>
-          <div className="modal-card modal-wide" onClick={(e) => e.stopPropagation()}>
+        <Modal label="Compare jobs" className="modal-wide" onClose={() => setShowCompareModal(false)}>
             <div className="modal-header">
               <h3>Side-by-Side Job Match Comparison</h3>
               <button
                 type="button"
                 className="btn-icon-close"
+                aria-label="Close"
                 onClick={() => setShowCompareModal(false)}
               >
                 <X size={16} />
@@ -1330,14 +1419,15 @@ export function App() {
                 );
               })}
             </div>
-          </div>
-        </div>
+        </Modal>
       )}
 
-      {showSimilarModal && (
+      {showUpgrade && <UpgradeModal onClose={() => setShowUpgrade(false)} />}
+
+      {showSimilarModal && user.pro && (
         <SimilarJobsModal
           resume={resume}
-          defaultQuery={analysis.jobTitle.split('—')[0].split('-')[0].trim() || resume.headline}
+          defaultQuery={splitJobTitle(analysis.jobTitle).role.split(',')[0] || resume.headline}
           excludedSkills={excludedSkills}
           accentColor={accentColor}
           onClose={() => setShowSimilarModal(false)}
@@ -1345,29 +1435,39 @@ export function App() {
           onLoadRole={(job: DiscoveredJob) => {
             setJobUrl(job.url);
             setJobDescription(job.description);
-            setStatusMap(new Map());
-            setResolvedSuggestions([]);
-            setAiSuggestions([]);
+            resetQueue();
             setShowSimilarModal(false);
             showToast(`Loaded "${job.title}" into TailorCraft`);
           }}
           onQueueApplication={(job: DiscoveredJob, markApplied: boolean) => {
-            const newSess: SavedSession = {
-              id: `sess-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              name: `${job.title} — ${job.company}`,
-              company: job.company,
-              jobUrl: job.url || undefined,
-              status: markApplied ? 'applied' : 'draft',
-              appliedAt: markApplied ? Date.now() : undefined,
-              updatedAt: Date.now(),
-              jobDescription: job.description,
-              resume: structuredClone(resume),
-              template,
-              accentColor,
-            };
+            // Opening, re-opening and marking a role applied all update the same entry.
+            const existing = savedSessions.find((x) => x.jobUrl === job.url);
+            if (!existing && savedSessions.length >= MAX_SESSIONS) {
+              showToast('Your tracker is full. Delete an application to add another.');
+              return;
+            }
             setSavedSessions((prev) => {
-              const next = [newSess, ...prev].slice(0, 25);
-              localStorage.setItem(STORAGE_SESSIONS_KEY, JSON.stringify(next));
+              const old = prev.find((x) => x.jobUrl === job.url);
+              const entry: SavedSession = {
+                ...(old ?? {
+                  id: `sess-${crypto.randomUUID()}`,
+                  name: `${job.title} — ${job.company}`,
+                  company: job.company,
+                  jobUrl: job.url,
+                  status: 'draft',
+                  jobDescription: job.description,
+                  resume: structuredClone(resume),
+                  template,
+                  accentColor,
+                }),
+                updatedAt: Date.now(),
+              };
+              if (markApplied) {
+                entry.status = 'applied';
+                entry.appliedAt ??= Date.now();
+              }
+              const next = [entry, ...prev.filter((x) => x.id !== entry.id)];
+              persist('sessions', next);
               return next;
             });
           }}
@@ -1383,9 +1483,10 @@ export function App() {
         />
       )}
 
-      {toast && <div className="toast no-print">{toast}</div>}
+      <div className="toast-region no-print" role="status">
+        {toast && <div className="toast">{toast}</div>}
+      </div>
     </div>
   );
 }
 
-export default App;

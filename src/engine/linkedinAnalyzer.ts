@@ -1,4 +1,5 @@
 import type { AnalysisResult, ResumeData } from '../types';
+import { splitJobTitle } from './analyzer';
 
 export interface LinkedInCheckItem {
   id: string;
@@ -29,18 +30,13 @@ export function analyzeLinkedInProfile(
   resume: ResumeData,
   jdAnalysis: AnalysisResult
 ): LinkedInAnalysis {
-  const targetRole = jdAnalysis.jobTitle.split(/\s*[—–-]\s*/)[0]?.trim() || resume.headline;
+  const targetRole = splitJobTitle(jdAnalysis.jobTitle).role || resume.headline;
   const topSkills = Array.from(
     new Set([
       ...jdAnalysis.keywords.filter((k) => k.presentInResume).map((k) => k.term),
       ...resume.skills.flatMap((g) => g.items),
     ])
   ).slice(0, 12);
-
-  const missingHighValue = jdAnalysis.keywords
-    .filter((k) => !k.presentInResume && k.importance === 'required')
-    .slice(0, 3)
-    .map((k) => k.term);
 
   const hasMetricInAbout = /(\d+%|\$\d+|\d+x|\d+\+|\b\d{2,}\b)/i.test(about);
   const hasMetricInExp = resume.experience.some((e) =>
@@ -53,7 +49,7 @@ export function analyzeLinkedInProfile(
     {
       id: 'li-hl-len',
       section: 'Headline',
-      label: 'Headline uses 60–220 characters with keywords',
+      label: 'Headline uses 55–220 characters with keywords',
       passed: headline.trim().length >= 55 && headline.trim().length <= 220,
       tip: 'LinkedIn gives 220 chars — pack your target title, core stack, and value prop.',
       points: 15,
@@ -128,13 +124,12 @@ export function analyzeLinkedInProfile(
 
   const stack3 = topSkills.slice(0, 3).join(' • ');
   const stack5 = topSkills.slice(0, 5).join(', ');
-  const firstBullet = resume.experience[0]?.bullets[0]?.text || '';
 
   const headlineOptions: LinkedInHeadlineOption[] = [
     {
       id: 'hl-search',
       style: 'Recruiter Search (Keyword-Rich)',
-      text: `${targetRole} | ${stack3 || 'Cloud & Scalable Systems'} | Building High-Impact Products`.slice(
+      text: `${targetRole} | ${stack3 || resume.headline}`.slice(
         0,
         220
       ),
@@ -142,7 +137,7 @@ export function analyzeLinkedInProfile(
     {
       id: 'hl-impact',
       style: 'Impact & Value Prop',
-      text: `${targetRole}${resume.experience[0]?.company ? ` @ ${resume.experience[0].company}` : ''} — ${topSkills.slice(0, 4).join(' · ')} | Driving Measurable Scale & Reliability`.slice(
+      text: `${targetRole}${resume.experience[0]?.company ? ` @ ${resume.experience[0].company}` : ''} — ${topSkills.slice(0, 4).join(' · ')}`.slice(
         0,
         220
       ),
@@ -150,7 +145,7 @@ export function analyzeLinkedInProfile(
     {
       id: 'hl-concise',
       style: 'Crisp Executive',
-      text: `${targetRole} | ${topSkills.slice(0, 4).join(' / ')} | ${missingHighValue[0] ? `${missingHighValue[0]} & ` : ''}Systems Architecture`.slice(
+      text: `${targetRole} | ${topSkills.slice(0, 4).join(' / ')} | ${resume.location || resume.headline}`.slice(
         0,
         220
       ),
@@ -161,7 +156,7 @@ export function analyzeLinkedInProfile(
     .flatMap((e) => e.bullets.map((b) => b.text))
     .slice(0, 3);
 
-  const suggestedAbout = `I'm a ${targetRole} focused on turning complex technical & product challenges into fast, reliable outcomes.
+  const suggestedAbout = `I work as a ${targetRole}.
 
 ${resume.summary}
 
@@ -169,10 +164,10 @@ Highlights from my recent work:
 ${
   topBullets.length > 0
     ? topBullets.map((b) => `• ${b}`).join('\n')
-    : `• ${firstBullet || 'Delivered scalable, production-grade systems with measurable user impact.'}`
+    : '• [Add your strongest result here]'
 }
 
-Core Stack & Strengths: ${stack5 || 'Modern Cloud, APIs, & Cross-Functional Execution'}.
+Core Stack & Strengths: ${stack5 || resume.headline}.
 
 Let's connect! Feel free to DM me here or reach out at ${resume.email || 'my email'}.`;
 

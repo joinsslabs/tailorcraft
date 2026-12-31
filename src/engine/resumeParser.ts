@@ -2,7 +2,7 @@ import type { ResumeData, ResumeSkillGroup, ResumeProject } from '../types';
 
 const BULLET_PREFIX_RE = /^[•●◦▪‣–—\-*+>]\s+/;
 const DATE_RANGE_RE =
-  /(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+)?\d{4}\s*(?:[-–—to]+\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+)?(?:\d{4}|Present|Current|Now))?/i;
+  /(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+)?\d{4}\s*(?:(?:[-–—]+|to)\s*(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?\s+)?(?:\d{4}|Present|Current|Now))?/i;
 
 function detectSectionHeading(
   line: string
@@ -37,6 +37,7 @@ function detectSectionHeading(
 
 export function parseRawResumeText(raw: string): ResumeData {
   const lines = raw
+    .replace(/\u00a0/g, ' ')
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
@@ -134,6 +135,30 @@ export function parseRawResumeText(raw: string): ResumeData {
     } else if (currentSection === 'experience') {
       const isBullet = BULLET_PREFIX_RE.test(line);
       const dateMatch = line.match(DATE_RANGE_RE);
+      const last = expBlocks[expBlocks.length - 1];
+      const lastBullet = last?.bullets.at(-1);
+      // PDFs wrap long bullets onto unmarked lines; rejoin them instead of starting a new role.
+      if (!isBullet && !dateMatch && lastBullet && /^[a-z(&]/.test(line)) {
+        last.bullets[last.bullets.length - 1] = `${lastBullet} ${line}`;
+        continue;
+      }
+      // Role, company and dates are often on separate lines above the bullets.
+      if (!isBullet && last && last.bullets.length === 0 && line.length < 75) {
+        const rest = (dateMatch ? line.replace(dateMatch[0], '') : line)
+          .replace(/^[\s,|•()–—-]+|[\s,|•()–—-]+$/g, '')
+          .trim();
+        const fillsDate = Boolean(dateMatch) && !last.startDate;
+        const fillsCompany = Boolean(rest) && !last.company;
+        if ((fillsDate || fillsCompany) && (!dateMatch || fillsDate) && (!rest || fillsCompany)) {
+          if (fillsCompany) last.company = rest;
+          if (dateMatch) {
+            const [from, to] = dateMatch[0].split(/\s*[-–—]\s*|\s+to\s+/i);
+            last.startDate = from?.trim() || '';
+            last.endDate = to?.trim() || '';
+          }
+          continue;
+        }
+      }
       const looksLikeRoleHeader =
         !isBullet &&
         (Boolean(dateMatch) ||
@@ -151,7 +176,7 @@ export function parseRawResumeText(raw: string): ResumeData {
         let startDate = '';
         let endDate = '';
         if (dateMatch) {
-          const dParts = dateMatch[0].split(/\s*(?:-|–|—|to)\s*/i);
+          const dParts = dateMatch[0].split(/\s*[-–—]\s*|\s+to\s+/i);
           startDate = dParts[0]?.trim() || '';
           endDate = dParts[1]?.trim() || '';
         }
@@ -341,4 +366,57 @@ export function resumeToPlainText(resume: ResumeData): string {
   return resumeToMarkdown(resume)
     .replace(/^#+\s*/gm, '')
     .replace(/\*\*/g, '');
+}
+
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+const list = (v: unknown): Record<string, unknown>[] =>
+  Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : [];
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+
+/** Fills every missing field so an imported or stored file can't break the editor. */
+export function normalizeResume(input: unknown): ResumeData {
+  const r = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>;
+  return {
+    name: str(r.name),
+    headline: str(r.headline),
+    email: str(r.email),
+    phone: str(r.phone),
+    location: str(r.location),
+    links: strings(r.links),
+    summary: str(r.summary),
+    skills: list(r.skills).map((g, i) => ({
+      id: str(g.id) || `sk-${i}`,
+      category: str(g.category),
+      items: strings(g.items),
+    })),
+    experience: list(r.experience).map((x, i) => ({
+      id: str(x.id) || `exp-${i}`,
+      role: str(x.role),
+      company: str(x.company),
+      location: str(x.location),
+      startDate: str(x.startDate),
+      endDate: str(x.endDate),
+      bullets: list(x.bullets).map((b, j) => ({ id: str(b.id) || `b-${i}-${j}`, text: str(b.text) })),
+    })),
+    education: list(r.education).map((x, i) => ({
+      id: str(x.id) || `edu-${i}`,
+      degree: str(x.degree),
+      school: str(x.school),
+      year: str(x.year),
+      details: str(x.details) || undefined,
+    })),
+    projects: list(r.projects).map((x, i) => ({
+      id: str(x.id) || `proj-${i}`,
+      name: str(x.name),
+      link: str(x.link) || undefined,
+      description: str(x.description),
+    })),
+  };
+}
+
+/** Template placeholders such as [X%] that must be filled in before sending. */
+export function findPlaceholders(resume: ResumeData): string[] {
+  const text = [resume.summary, ...resume.experience.flatMap((e) => e.bullets.map((b) => b.text))].join('\n');
+  return Array.from(new Set(text.match(/\[(?:X%|N)\]/g) || []));
 }

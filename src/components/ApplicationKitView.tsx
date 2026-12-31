@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Copy, Mail, MessageSquare, HelpCircle } from 'lucide-react';
 import type { AnalysisResult, ResumeData } from '../types';
 import { generateApplicationKit } from '../engine/kitGenerator';
@@ -15,14 +15,11 @@ export const ApplicationKitView: React.FC<ApplicationKitViewProps> = ({
   onCopy,
 }) => {
   const generated = generateApplicationKit(resume, analysis);
-  const [coverLetter, setCoverLetter] = useState(generated.coverLetter);
-  const [recruiterMsg, setRecruiterMsg] = useState(generated.recruiterMessage);
-
-  useEffect(() => {
-    const next = generateApplicationKit(resume, analysis);
-    setCoverLetter(next.coverLetter);
-    setRecruiterMsg(next.recruiterMessage);
-  }, [resume, analysis]);
+  // null means "follow the generated text"; typing pins your own version.
+  const [letterEdit, setCoverLetter] = useState<string | null>(null);
+  const [messageEdit, setRecruiterMsg] = useState<string | null>(null);
+  const coverLetter = letterEdit ?? generated.coverLetter;
+  const recruiterMsg = messageEdit ?? generated.recruiterMessage;
 
   return (
     <div className="kit-container">

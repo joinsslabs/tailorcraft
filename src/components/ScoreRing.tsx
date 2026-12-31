@@ -88,7 +88,7 @@ export const ScoreRing: React.FC<ScoreRingProps> = ({ analysis }) => {
                 style={{
                   width: `${cat.percent}%`,
                   backgroundColor:
-                    cat.percent >= 80 ? '#10b981' : cat.percent >= 50 ? '#6366f1' : '#f59e0b',
+                    cat.percent >= 80 ? '#10b981' : cat.percent >= 50 ? '#3f8f78' : '#f59e0b',
                 }}
               />
             </div>

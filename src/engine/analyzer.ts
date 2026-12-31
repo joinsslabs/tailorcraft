@@ -128,22 +128,39 @@ const STOP_WORDS = new Set([
   'using', 'such', 'into', 'across', 'closely', 'own', 'ship', 'shipping', 'excellent',
 ]);
 
+const TITLE_WORDS = new Set([
+  'senior', 'junior', 'staff', 'lead', 'principal', 'head', 'director', 'manager', 'engineer',
+  'developer', 'designer', 'analyst', 'architect', 'specialist', 'coordinator', 'responsibilities',
+  'requirements', 'nice', 'must', 'what', 'who', 'why', 'how', 'original', 'job', 'link', 'apply',
+  'company', 'benefits', 'location', 'remote', 'full', 'stack', 'part', 'time',
+]);
+
 function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function countOccurrences(haystack: string, needle: string): number {
-  const escaped = escapeRegex(needle.toLowerCase());
-  const pattern = new RegExp(`(?:^|[^a-z0-9+#.])${escaped}(?=$|[^a-z0-9+#.])`, 'gi');
+  // "Go" is also an everyday verb, so only the capitalised, unhyphenated word counts.
+  const pattern =
+    needle === 'Go'
+      ? /(?<![\w+#.-])Go(?![\w+#-]|\.\w)/g
+      : // A full stop ends a term ("...and Redis.") unless it continues into another word ("node.js").
+        new RegExp(`(?<![a-z0-9+#.])${escapeRegex(needle)}(?![a-z0-9+#]|\\.[a-z0-9])`, 'gi');
   const matches = haystack.match(pattern);
   return matches ? matches.length : 0;
+}
+
+/** Splits "Role — Company" without breaking hyphenated words such as "Full-Stack". */
+export function splitJobTitle(jobTitle: string): { role: string; company: string } {
+  const [role = '', company = ''] = jobTitle.split(/\s+[—–|-]\s+/);
+  return { role: role.trim(), company: company.trim() };
 }
 
 function detectJobTitle(jd: string): string {
   const lines = jd
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter(Boolean);
+    .filter((l) => l && !/^(original job link:|https?:\/\/)/i.test(l));
   if (lines.length === 0) return 'Target Role';
   const first = lines[0].replace(/^(job title|role|position)\s*:\s*/i, '');
   return first.length > 68 ? first.slice(0, 65) + '...' : first;
@@ -156,9 +173,8 @@ function extractContextSnippet(jd: string, terms: string[]): string {
     .filter((l) => l.length > 10);
 
   for (const line of lines) {
-    const lower = line.toLowerCase();
     for (const t of terms) {
-      if (countOccurrences(lower, t) > 0) {
+      if (countOccurrences(line, t) > 0) {
         return line.length > 140 ? line.slice(0, 137) + '...' : line;
       }
     }
@@ -172,7 +188,8 @@ function detectImportance(jd: string, terms: string[]): KeywordImportance {
   let bestImportance: KeywordImportance | null = null;
 
   for (const rawLine of lines) {
-    const line = rawLine.trim().toLowerCase();
+    const original = rawLine.trim();
+    const line = original.toLowerCase();
     if (!line) continue;
 
     if (
@@ -188,7 +205,7 @@ function detectImportance(jd: string, terms: string[]): KeywordImportance {
     }
 
     for (const t of terms) {
-      if (countOccurrences(line, t) > 0) {
+      if (countOccurrences(original, t) > 0) {
         if (currentSection === 'required') return 'required';
         bestImportance = currentSection;
       }
@@ -225,11 +242,16 @@ function extractDynamicKeywords(jd: string, alreadyCaptured: Set<string>): Taxon
   // Match multi-word Title Case / Acronym phrases or slash/hyphenated technical terms
   const candidates = jd.match(/\b([A-Z][a-zA-Z0-9+#.-]{2,}(?:\s+[A-Z0-9][a-zA-Z0-9+#.-]{1,}){0,2})\b/g) || [];
   const counts = new Map<string, number>();
+  const capturedWords = new Set([...alreadyCaptured].flatMap((t) => t.split(/[\s-]+/)));
 
   for (const raw of candidates) {
     const clean = raw.trim().replace(/[.,;:!?)]+$/, '');
     const lower = clean.toLowerCase();
-    if (clean.length < 3 || STOP_WORDS.has(lower) || alreadyCaptured.has(lower)) continue;
+    if (clean.length < 3 || alreadyCaptured.has(lower)) continue;
+    // Headings, job titles and phrases around a known skill aren't keywords themselves.
+    if (lower.split(/[\s-]+/).some((w) => STOP_WORDS.has(w) || TITLE_WORDS.has(w) || capturedWords.has(w))) {
+      continue;
+    }
     // Skip generic sentence starters if single word and not acronym
     if (!clean.includes(' ') && clean === clean[0].toUpperCase() + clean.slice(1).toLowerCase()) {
       // Single capitalized word — only keep if it's repeated 2+ times or looks like tech/acronym
@@ -242,9 +264,6 @@ function extractDynamicKeywords(jd: string, alreadyCaptured: Set<string>): Taxon
   for (const [term, score] of counts.entries()) {
     const lower = term.toLowerCase();
     if (score < 2 || alreadyCaptured.has(lower)) continue;
-    if (/^(About|Required|Preferred|Qualifications|Senior|Staff|Lead|Principal|Manager|Engineer)$/i.test(term)) {
-      continue;
-    }
     alreadyCaptured.add(lower);
     dynamic.push({ term, category: 'domain' });
     if (dynamic.length >= 6) break;
@@ -294,7 +313,6 @@ function pickBestSkillGroup(resume: ResumeData, keyword: string, category: Keywo
 
 function scoreBulletAffinity(bulletText: string, keyword: string, category: KeywordCategory): number {
   const lower = bulletText.toLowerCase();
-  const kwLower = keyword.toLowerCase();
   let score = 0;
 
   if (category === 'technical') {
@@ -316,65 +334,23 @@ function scoreBulletAffinity(bulletText: string, keyword: string, category: Keyw
   }
 
   // Prefer bullets that don't already mention the keyword
-  if (countOccurrences(lower, kwLower) > 0) return -100;
+  if (countOccurrences(bulletText, keyword) > 0) return -100;
   // Slightly prefer medium-length bullets so rewrites stay crisp
   if (bulletText.length > 45 && bulletText.length < 160) score += 2;
   return score;
 }
 
+/**
+ * Adds the keyword as a plain statement. It never invents an outcome: whether the
+ * claim is true is for the person accepting the suggestion to decide.
+ */
 function craftBulletRewrite(original: string, keyword: string, category: KeywordCategory): string {
   const trimmed = original.trim().replace(/\.$/, '');
-
-  if (category === 'soft') {
-    if (/mentorship/i.test(keyword) && !/mentor/i.test(trimmed)) {
-      return `${trimmed}, providing technical mentorship and architectural guidance to peers.`;
-    }
-    if (/cross-functional/i.test(keyword) && !/cross-functional/i.test(trimmed)) {
-      return `${trimmed} through close cross-functional collaboration with Product and Design.`;
-    }
-    return `${trimmed}, demonstrating strong ${keyword.toLowerCase()} across teams.`;
-  }
-
-  if (category === 'tools') {
-    if (/ci\/cd|github actions/i.test(keyword)) {
-      return `${trimmed}, automating deployments via ${keyword} pipelines to accelerate release velocity.`;
-    }
-    if (/playwright|jest|automated testing/i.test(keyword)) {
-      return `${trimmed}, backed by ${keyword} automated test suites to prevent production regressions.`;
-    }
-    if (/opentelemetry|datadog|observability/i.test(keyword)) {
-      return `${trimmed} with ${keyword} observability, cutting mean-time-to-detection on production issues.`;
-    }
-    if (/kubernetes|docker|terraform/i.test(keyword)) {
-      return `${trimmed} using ${keyword} for reproducible, zero-downtime infrastructure scaling.`;
-    }
-    return `${trimmed}, leveraging ${keyword} to streamline workflows and improve reliability.`;
-  }
-
-  if (category === 'technical') {
-    if (/graphql|redis|websockets/i.test(keyword)) {
-      return `${trimmed}, integrating ${keyword} to boost real-time responsiveness and throughput.`;
-    }
-    if (/core web vitals|web performance/i.test(keyword)) {
-      return `${trimmed}, measurably improving ${keyword} and overall frontend responsiveness.`;
-    }
-    if (/next\.js|tailwind/i.test(keyword)) {
-      return `${trimmed} using ${keyword} for fast, maintainable UI delivery.`;
-    }
-    return `${trimmed} utilizing ${keyword} in production.`;
-  }
-
-  // Domain
-  if (/a\/b testing|experimentation/i.test(keyword)) {
-    return `${trimmed}, validating impact through structured ${keyword} and cohort analysis.`;
-  }
-  if (/soc 2|rbac|sso/i.test(keyword)) {
-    return `${trimmed} while enforcing ${keyword} compliance and enterprise-grade access controls.`;
-  }
-  if (/net revenue retention|plg|funnel analytics/i.test(keyword)) {
-    return `${trimmed}, directly driving ${keyword} improvements across self-serve cohorts.`;
-  }
-  return `${trimmed}, aligning execution with ${keyword} best practices.`;
+  if (/mentorship/i.test(keyword)) return `${trimmed}, including technical mentorship of teammates.`;
+  if (/cross-functional/i.test(keyword)) return `${trimmed}, in close cross-functional collaboration.`;
+  if (category === 'soft') return `${trimmed}, with a focus on ${keyword.toLowerCase()}.`;
+  if (category === 'technical' || category === 'tools') return `${trimmed}, using ${keyword}.`;
+  return `${trimmed}, covering ${keyword}.`;
 }
 
 export function analyzeResumeAgainstJD(
@@ -451,8 +427,13 @@ export function analyzeResumeAgainstJD(
   // Calculate weighted ATS score
   let totalWeight = 0;
   let matchedWeight = 0;
+  const weightOf = (kw: ExtractedKeyword) =>
+    impWeight[kw.importance] * (kw.frequency > 1 ? 1.25 : 1);
+  /** Points this keyword really adds to the score. */
+  const impactOf = (kw: ExtractedKeyword) =>
+    Math.max(1, Math.round((weightOf(kw) / totalWeight) * 100));
   for (const kw of keywords) {
-    const w = impWeight[kw.importance] * (kw.frequency > 1 ? 1.25 : 1);
+    const w = weightOf(kw);
     totalWeight += w;
     if (kw.presentInResume) matchedWeight += w;
   }
@@ -497,9 +478,9 @@ export function analyzeResumeAgainstJD(
   const topMissing = missingKeywords.slice(0, 3).map((k) => k.term);
   if (topMissing.length > 0 && resume.summary.trim().length > 0) {
     const summaryId = 'sug-summary-tailor';
-    const cleanRole = jobTitle.split('—')[0].split('-')[0].trim();
+    const cleanRole = splitJobTitle(jobTitle).role;
     const baseSummary = resume.summary.trim().replace(/\.$/, '');
-    const tailoredSummary = `${baseSummary}, with hands-on focus on ${topMissing.join(', ')} aligned to ${cleanRole} initiatives.`;
+    const tailoredSummary = `${baseSummary}. Experience includes ${topMissing.join(', ')}.`;
     if (resume.summary !== tailoredSummary) {
       suggestions.push({
         id: summaryId,
@@ -507,7 +488,7 @@ export function analyzeResumeAgainstJD(
         keyword: topMissing[0],
         category: 'domain',
         importance: 'required',
-        impactScore: Math.min(8, topMissing.length * 3),
+        impactScore: missingKeywords.slice(0, 3).reduce((sum, k) => sum + impactOf(k), 0),
         reason: `Aligns your opening summary with the "${cleanRole}" role and surfaces ${topMissing.join(', ')} above the fold.`,
         contextSnippet: missingKeywords[0]?.contextSnippet || '',
         targetLabel: 'Professional Summary',
@@ -522,7 +503,7 @@ export function analyzeResumeAgainstJD(
   const usedBulletIds = new Set<string>();
 
   for (const kw of missingKeywords) {
-    const impact = kw.importance === 'required' ? 5 : 3;
+    const impact = impactOf(kw);
 
     // For technical & tools, offer a Skills addition
     if (kw.category === 'technical' || kw.category === 'tools' || kw.category === 'domain') {
@@ -574,7 +555,7 @@ export function analyzeResumeAgainstJD(
           keyword: kw.term,
           category: kw.category,
           importance: kw.importance,
-          impactScore: impact + 2,
+          impactScore: impact,
           reason: `Weaves "${kw.term}" into an existing achievement so ATS and recruiters see proof in context.`,
           contextSnippet: kw.contextSnippet,
           targetLabel: bestBullet.expLabel,
@@ -588,20 +569,21 @@ export function analyzeResumeAgainstJD(
     }
   }
 
-  // Also include previously accepted/rejected suggestions if they were resolved in this session?
-  // Note: once accepted, the keyword becomes `presentInResume: true`, so we keep pending ones here
-  // and let App.tsx maintain the resolved history cleanly.
-  const potentialScore = Math.min(
-    100,
-    atsScore + suggestions.reduce((sum, s) => sum + (s.status === 'pending' ? s.impactScore : 0), 0)
+  // Several suggestions can target one keyword, so count each keyword once.
+  const pendingTerms = new Set(
+    suggestions.filter((sug) => sug.status === 'pending').map((sug) => sug.keyword)
   );
+  const reachable = missingKeywords
+    .filter((k) => pendingTerms.has(k.term))
+    .reduce((sum, k) => sum + weightOf(k), matchedWeight);
+  const potentialScore = totalWeight === 0 ? 0 : Math.round((reachable / totalWeight) * 100);
 
   // Check if resumeText is empty
   if (!resumeText.trim()) {
     return {
       jobTitle,
       atsScore: 0,
-      potentialScore: Math.min(100, missingKeywords.length * 5),
+      potentialScore,
       totalKeywords: keywords.length,
       matchedCount: 0,
       missingCount: keywords.length,
@@ -651,7 +633,6 @@ export function rankMasterBullets(
   masterBullets: MasterBullet[],
   jobDescription: string
 ): Array<MasterBullet & { matchCount: number; matchedTerms: string[] }> {
-  const jdLower = jobDescription.toLowerCase();
   return masterBullets
     .map((mb) => {
       const words = Array.from(
@@ -662,7 +643,7 @@ export function rankMasterBullets(
             .filter((w) => w.length >= 3 && !STOP_WORDS.has(w))
         )
       );
-      const matchedTerms = words.filter((w) => countOccurrences(jdLower, w) > 0);
+      const matchedTerms = words.filter((w) => countOccurrences(jobDescription, w) > 0);
       return {
         ...mb,
         matchCount: matchedTerms.length,
