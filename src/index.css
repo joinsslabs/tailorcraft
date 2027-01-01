@@ -2990,3 +2990,38 @@ dialog.save-job { max-width: 620px; }
 .save-anywhere-phone { display: none; margin: 10px 0 0; }
 @media (hover: none) { .save-anywhere-computer { display: none; } .save-anywhere-phone { display: block; } }
 @media (max-width: 560px) { .save-job-names { grid-template-columns: minmax(0, 1fr); } }
+
+/* Career change */
+dialog.modal-card.career { max-width: 1080px; }
+.career-open { display: grid; gap: 2px; width: 100%; margin-bottom: 12px; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--tint-deep); color: inherit; font: 400 14px/1.4 var(--sans); text-align: left; cursor: pointer; }
+.career-open:hover { background: var(--tint); }
+.career-open strong { font: 700 1.02rem/1.3 var(--display); }
+.career .progress { grid-template-columns: minmax(0, 1fr); }
+.career .progress-goal { min-width: 0; max-width: 100%; }
+.career .progress-goal select { max-width: min(290px, 100%); }
+.career-top { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.career-proof { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.career-proof b { font-size: 15.5px; }
+.career-proof b svg, .career-asks svg { color: var(--emerald); vertical-align: -2px; }
+.career-proof p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.career-proof small { font-size: 14px; color: #4d556b; }
+.career-proof + p { margin: 14px 0 0; }
+.career-asks { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 8px; }
+.career-asks span { padding: 5px 10px; border-radius: 8px; background: #fff; font-size: 14.5px; }
+.career-asks .is-has { background: #bfe9d3; color: #0d4a33; }
+.career-changes { display: grid; gap: 16px; margin-bottom: 18px; }
+.career-changes .input-base, .career .textarea-base { width: 100%; background: #fff; font-size: 15.5px; line-height: 1.5; }
+.career-changes .input-base:disabled, .career-changes .textarea-base:disabled { opacity: 0.5; }
+.career-changes h5 { margin: 0 0 8px; }
+.career-changes p { margin: 6px 0 0; }
+.career-changes p small { display: block; margin-top: 8px; font-size: 14px; color: #4d556b; }
+.career-tick { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; font-size: 15.5px; font-weight: 600; }
+.career input[type='checkbox'] { flex: none; width: 18px; height: 18px; accent-color: var(--brand); }
+.career-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.career-chips label { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 10px; background: #fff; font-size: 15px; }
+.career-lines { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.career-lines label { display: flex; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #fff; font-size: 15.5px; line-height: 1.45; }
+.career-lines small { display: block; margin-top: 4px; font-size: 14px; color: #4d556b; }
+.career .progress-card > .btn { display: inline-flex; align-items: center; gap: 7px; }
+.career .progress-card > .textarea-base { margin: 4px 0 12px; }
+@media (max-width: 760px) { .career-top { grid-template-columns: minmax(0, 1fr); } .career .progress-goal { flex-wrap: wrap; } }

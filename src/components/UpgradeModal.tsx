@@ -26,6 +26,7 @@ export function UpgradeModal({ onClose }: { onClose: () => void }) {
           'See every role scored and ranked against you',
           'Get new jobs for your searches by email',
           'Get help tailoring your resume, letter and answers for each job',
+          'Change career: see what carries over and reshape your resume',
           'Compare job offers and ask for more with confidence',
           'See which applications get interviews, and what to do next',
           'Carry on from any device with private, locked sync',

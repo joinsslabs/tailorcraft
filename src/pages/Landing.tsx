@@ -27,6 +27,7 @@ const PRO = [
   'Save jobs and pick up any application later',
   'Apply assistant that tailors your resume, letter and answers',
   'Auto-fill button for application forms',
+  'Career change: see which skills carry over to a new field, and reshape your resume around them',
   'Offer helper: compare offers, see what to ask, and write a polite request for more',
   'Mock interviews that ask out loud, follow up on your answers and show what to fix',
   'Interview prep: likely questions from the advert, answers from your resume, timed practice',

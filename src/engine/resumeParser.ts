@@ -555,5 +555,5 @@ export function normalizeResume(input: unknown): ResumeData {
 /** Template placeholders such as [X%] that must be filled in before sending. */
 export function findPlaceholders(resume: ResumeData): string[] {
   const text = [resume.summary, ...resume.experience.flatMap((e) => e.bullets.map((b) => b.text))].join('\n');
-  return Array.from(new Set(text.match(/\[(?:X%|N)\]/g) || []));
+  return Array.from(new Set(text.match(/\[(?:X%|N|(?:Say|Add)\b[^\]]*)\]/g) || []));
 }

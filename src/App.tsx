@@ -78,6 +78,7 @@ import { countryOf, type DiscoveredJob, type JobListing } from './engine/jobFind
 import { alreadySaved, saveJobBookmarklet, type IncomingJob } from './engine/saveJob';
 import { arrivedJob, clearArrivedJob } from './lib/incoming';
 import { SaveJobModal } from './components/SaveJobModal';
+import { CareerModal } from './components/CareerModal';
 
 // Keys used before accounts existed, when the app was called TailorCraft.
 const LEGACY = {
@@ -172,6 +173,7 @@ export default function App({ user, onSignOut }: AppProps) {
   const [showCompareModal, setShowCompareModal] = useState<boolean>(false);
   const [showSimilarModal, setShowSimilarModal] = useState<boolean>(() => user.pro && arrivedSearch() !== null);
   const [showLinkedInModal, setShowLinkedInModal] = useState<boolean>(false);
+  const [showCareer, setShowCareer] = useState(false);
   const [showUpgrade, setShowUpgrade] = useState<boolean>(false);
   const [statusFilter, setStatusFilter] = useState<'pending' | 'all' | 'accepted' | 'rejected'>(
     'pending'
@@ -1251,6 +1253,11 @@ export default function App({ user, onSignOut }: AppProps) {
                 </div>
               </div>
             ) : (
+              <>
+              <button type="button" className="career-open" onClick={() => (user.pro ? setShowCareer(true) : setShowUpgrade(true))}>
+                <strong>Changing career? {!user.pro && <span className="pro-badge-sm">PRO</span>}</strong>
+                <span>See which of your skills carry over, and reshape your resume around them.</span>
+              </button>
               <ResumeEditor
                 resume={resume}
                 onChange={setResume}
@@ -1263,6 +1270,7 @@ export default function App({ user, onSignOut }: AppProps) {
                 onRemoveMasterBullet={handleRemoveMasterBullet}
                 jobDescription={jobDescription}
               />
+              </>
             )}
           </div>
         </section>
@@ -1862,6 +1870,27 @@ export default function App({ user, onSignOut }: AppProps) {
               return next;
             });
           }}
+        />
+      )}
+
+      {showCareer && user.pro && (
+        <CareerModal
+          resume={resume}
+          jobDescription={jobDescription}
+          jobTitle={analysis.jobTitle}
+          aiSettings={aiSettings}
+          onApply={(next) => {
+            pushHistory();
+            setResume(next);
+            setShowCareer(false);
+            setRightTab('preview');
+            setPane('resume');
+            flashHighlight(['summary', ...(next.skills[0]?.items.map((i) => `skill:${i.toLowerCase()}`) ?? [])]);
+            showToast('Your resume is updated. Undo brings the old one back.');
+          }}
+          onConnectAI={() => setShowAIModal(true)}
+          onClose={() => setShowCareer(false)}
+          onNotify={showToast}
         />
       )}
 
