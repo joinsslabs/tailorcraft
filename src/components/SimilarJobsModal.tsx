@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Bookmark, Check, ExternalLink, MapPin, MessagesSquare, Search, X } from 'lucide-react';
+import { ArrowLeft, BellPlus, Bookmark, Check, ExternalLink, MapPin, MessagesSquare, Search, X } from 'lucide-react';
 import { newPreparation } from '../engine/applyAssistant';
 import { assessJob, COUNTRIES, markSkills, searchSimilarRoles, suggestedSearches, type DiscoveredJob, type JobListing } from '../engine/jobFinder';
 import { api } from '../lib/api';
+import { fetchAlerts, MAX_ALERTS, PLACES, sameSearch, saveAlerts, type Alerts, type AlertSearch, type Place } from '../lib/alerts';
 import type { AISettings, ApplicantDetails, Preparation, ResumeData, SavedSession } from '../types';
+import { AlertsPanel } from './AlertsPanel';
 import { ApplyAssistant } from './ApplyAssistant';
 import { Dial, fitOf, JobTags } from './JobBits';
 import { Modal } from './Modal';
@@ -13,6 +15,8 @@ export interface FindState {
   query: string;
   country: string;
   jobs: DiscoveredJob[] | null;
+  /** Set when an alert email opened this search, so the new jobs come first. */
+  alert?: Place;
 }
 
 interface SimilarJobsModalProps {
@@ -89,16 +93,17 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
 }) => {
   const [query, setQuery] = useState(find.query);
   const [country, setCountry] = useState(find.country);
-  const [place, setPlace] = useState<'any' | 'remote' | 'stated' | 'possible'>('any');
+  const [place, setPlace] = useState<Place>(find.alert ?? 'any');
   const [days, setDays] = useState(0);
-  const [order, setOrder] = useState<'match' | 'newest'>('match');
+  const [order, setOrder] = useState<'match' | 'newest'>(find.alert ? 'newest' : 'match');
   const [now] = useState(() => Date.now());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [script, setScript] = useState<string | null>(null);
   const [active, setActive] = useState<DiscoveredJob | null>(null);
-  const [view, setView] = useState<'find' | 'mine'>('find');
+  const [view, setView] = useState<'find' | 'mine' | 'alerts'>('find');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [alerts, setAlerts] = useState<Alerts | null>(null);
   const detail = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
 
@@ -106,7 +111,32 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
     api<{ script: string }>('/api/autofill-script')
       .then((r) => setScript(r.script))
       .catch((err: Error) => setError(err.message));
+    fetchAlerts().then(setAlerts, (err: Error) => setError(err.message));
   }, []);
+
+  const keepAlerts = async (searches: AlertSearch[], every: Alerts['every'], on: boolean) => setAlerts(await saveAlerts(searches, every, on));
+  const thisSearch: AlertSearch = { q: find.query.trim(), country: find.country, place };
+  const hasAlert = alerts?.searches.some((s) => sameSearch(s, thisSearch));
+  const addAlert = async () => {
+    if (!alerts) return;
+    if (alerts.searches.length >= MAX_ALERTS) {
+      setView('alerts');
+      onNotify(`You can have up to ${MAX_ALERTS} alerts. Remove one first.`);
+      return;
+    }
+    setError(null);
+    try {
+      await keepAlerts([...alerts.searches, thisSearch], alerts.every, true);
+      onNotify(alerts.canEmail ? `We’ll email you new ${thisSearch.q} jobs` : 'Alert saved. Emails start once the site’s email is set up.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save the alert. Please try again.');
+    }
+  };
+  const alertButton = alerts && (
+    <button type="button" className="btn-secondary-sm alert-add" onClick={hasAlert ? () => setView('alerts') : addAlert}>
+      {hasAlert ? <Check size={15} /> : <BellPlus size={15} />} {hasAlert ? 'Alert saved' : 'Email me new ones'}
+    </button>
+  );
 
   const elsewhere = ELSEWHERE.find(([name]) => query.toLowerCase().includes(name.split(' ')[0].toLowerCase()));
   const statusOf = (job: DiscoveredJob) => sessions.find((s) => s.jobUrl === job.url)?.status;
@@ -223,6 +253,9 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
             <button type="button" aria-pressed={view === 'mine'} onClick={() => { setView('mine'); setOpenId(null); }}>
               My jobs{kept.length > 0 && ` (${kept.length})`}
             </button>
+            <button type="button" aria-pressed={view === 'alerts'} onClick={() => { setView('alerts'); setOpenId(null); }}>
+              Alerts{Boolean(alerts?.searches.length) && ` (${alerts!.searches.length})`}
+            </button>
           </div>
 
           {view === 'find' && (
@@ -280,10 +313,11 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
                 {visible.length} {visible.length === 1 ? 'job' : 'jobs'}
               </strong>
               <select className="select-sm" aria-label="Remote or visa" value={place} onChange={(e) => setPlace(e.target.value as typeof place)}>
-                <option value="any">Remote or visa</option>
-                <option value="remote">Fully remote</option>
-                <option value="stated">Visa help offered</option>
-                <option value="possible">Visa possible, ask</option>
+                {Object.entries(PLACES).map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
               </select>
               <select className="select-sm" aria-label="Date posted" value={days} onChange={(e) => setDays(Number(e.target.value))}>
                 <option value={0}>Any date</option>
@@ -294,10 +328,26 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
                 <option value="match">Best match first</option>
                 <option value="newest">Newest first</option>
               </select>
+              {alertButton}
             </div>
           )}
 
-          {loading && view === 'find' ? (
+          {view === 'alerts' ? (
+            <AlertsPanel
+              alerts={alerts}
+              onSave={keepAlerts}
+              onSearch={(s) => {
+                setQuery(s.q);
+                setCountry(s.country);
+                setPlace(s.place);
+                setOrder('newest');
+                void search(s.q, s.country);
+              }}
+              onFind={() => setView('find')}
+              onNotify={onNotify}
+              onError={setError}
+            />
+          ) : loading && view === 'find' ? (
             <div className="finder" role="status" aria-label="Searching for jobs">
               <div className="finder-list finder-wait">
                 {[0, 1, 2, 3, 4].map((n) => (
@@ -333,6 +383,7 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
                   </button>
                 )
               )}
+              {view === 'find' && jobs && !visible.length && alertButton}
             </div>
           ) : (
             <div className={`finder ${openId ? 'has-open' : ''}`}>

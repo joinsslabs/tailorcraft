@@ -11,7 +11,7 @@ const QUESTIONS: { q: string; lead: string; more: string; art: ReactNode }[] = [
   {
     q: 'Where does my resume go?',
     lead: 'It stays in your browser.',
-    more: 'Our server keeps your email address, your sign-in and your subscription status. If you switch on the optional AI rewrite, your resume text goes to the AI provider you choose, using your own key.',
+    more: 'Our server keeps your email address, your sign-in, your subscription status and any job alerts you set up. If you switch on the optional AI rewrite, your resume text goes to the AI provider you choose, using your own key.',
     art: (
       <Art>
         <rect x="5" y="9" width="186" height="116" rx="14" />

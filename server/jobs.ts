@@ -754,7 +754,11 @@ export async function searchJobs(req: Request, env: Env): Promise<Response> {
   const country = params.get('country') || '';
   if (q.length < 2) throw new HttpError(400, 'Enter a role to search for.');
   if (country && !/^[A-Z]{2}$/.test(country)) throw new HttpError(400, 'Choose a country from the list.');
+  return json({ jobs: await findJobs(q, country) });
+}
 
+/** Live jobs for a role, best title match first. Also used by job alerts. */
+export async function findJobs(q: string, country: string): Promise<Listing[]> {
   const broad = broaden(q);
   const himalayas = (page: number, words = broad) =>
     getJson<{ jobs?: HimalayasJob[] }>(
@@ -856,8 +860,7 @@ export async function searchJobs(req: Request, env: Env): Promise<Response> {
       const key = `${titleWords(j.title).join(' ')}|${j.company.toLowerCase()}${named ? j.location : ''}`;
       return !seen.has(key) && seen.add(key);
     });
-  const jobs = takeTurns(sorted, (j) => j.company, (j) => Boolean(j.visa)).slice(0, 80);
-  return json({ jobs });
+  return takeTurns(sorted, (j) => j.company, (j) => Boolean(j.visa)).slice(0, 80);
 }
 
 /**

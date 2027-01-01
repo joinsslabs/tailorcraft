@@ -8,6 +8,7 @@ import {
   setMaintenance,
   setTheme,
 } from './admin';
+import { getAlerts, saveAlerts, sendSample, stopAlerts } from './alerts';
 import { auditError } from './audit';
 import { currentUser, publicUser, requestCode, signOut, verifyCode } from './auth';
 import { checkout, confirm, manage, planInfo, webhook } from './billing';
@@ -46,6 +47,11 @@ const routes: Record<string, Handler> = {
   'GET /api/fetch-job': fetchJob,
   'GET /api/search-jobs': searchJobs,
   'GET /api/autofill-script': autofillScript,
+  'GET /api/alerts': getAlerts,
+  'POST /api/alerts': saveAlerts,
+  'POST /api/alerts/sample': sendSample,
+  'GET /api/alerts/stop': stopAlerts,
+  'POST /api/alerts/stop': stopAlerts,
 };
 
 /** Paused during maintenance. Sign-in, cancelling and payments already under way keep working. */
@@ -54,6 +60,7 @@ const PAUSED = new Set([
   'GET /api/fetch-job',
   'GET /api/search-jobs',
   'GET /api/autofill-script',
+  'POST /api/alerts/sample',
 ]);
 
 async function refuseIfPaused(req: Request, env: Env) {

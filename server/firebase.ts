@@ -6,6 +6,7 @@ import { defineSecret } from 'firebase-functions/params';
 import { onRequest } from 'firebase-functions/https';
 import { onSchedule } from 'firebase-functions/scheduler';
 import { handle } from './index';
+import { sendDueAlerts } from './alerts';
 import { purgeExpired } from './auth';
 import type { Env } from './http';
 
@@ -62,3 +63,11 @@ export const tailorcraftedcvWeb = onRequest({ secrets, memory: '512MiB', concurr
 export const tailorcraftedcvCleanup = onSchedule({ schedule: '17 3 * * *', secrets }, async () => {
   await purgeExpired(getEnv());
 });
+
+/** Each person's alert is due at 7am where they live, so this looks every hour. */
+export const tailorcraftedcvAlerts = onSchedule(
+  { schedule: '4 * * * *', secrets, memory: '512MiB', timeoutSeconds: 540, maxInstances: 1 },
+  async () => {
+    await sendDueAlerts(getEnv());
+  }
+);

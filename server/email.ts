@@ -18,7 +18,16 @@ function openMailbox(env: Env): Transporter {
   });
 }
 
-export async function sendEmail(env: Env, to: string, subject: string, text: string) {
+/** Whether emails reach people. Locally they are printed instead. */
+export const canEmail = (env: Env) => Boolean(env.SMTP_PASSWORD || env.LOG_EMAILS);
+
+export async function sendEmail(
+  env: Env,
+  to: string,
+  subject: string,
+  text: string,
+  extra: { html?: string; headers?: Record<string, string> } = {}
+) {
   if (!env.SMTP_PASSWORD) {
     if (env.LOG_EMAILS) {
       console.log(`[dev] email to ${to}: ${subject}`);
@@ -32,7 +41,7 @@ export async function sendEmail(env: Env, to: string, subject: string, text: str
     throw new HttpError(503, 'Email is not set up yet. Please try again later.');
   }
   try {
-    await (mailbox ??= openMailbox(env)).sendMail({ from: env.EMAIL_FROM, to, subject, text });
+    await (mailbox ??= openMailbox(env)).sendMail({ from: env.EMAIL_FROM, to, subject, text, ...extra });
   } catch (err) {
     const { code, responseCode, message } = err as { code?: string; responseCode?: number; message?: string };
     console.error('Email error', code, responseCode, message);

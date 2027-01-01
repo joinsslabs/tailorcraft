@@ -55,6 +55,7 @@ import { ApplicationKitView } from './components/ApplicationKitView';
 import { SimilarJobsModal, type FindState } from './components/SimilarJobsModal';
 import { TrackerModal } from './components/TrackerModal';
 import { InterviewModal } from './components/InterviewModal';
+import { arrivedSearch, clearArrival } from './lib/alerts';
 import { emptyPrep, prepKey } from './engine/interviewPrep';
 import { CompareModal } from './components/CompareModal';
 import { fromAdvert, type Candidate } from './engine/compareJobs';
@@ -168,7 +169,7 @@ export default function App({ user, onSignOut }: AppProps) {
   const [fitOnePage, setFitOnePage] = useState<boolean>(false);
   const [fetchingJob, setFetchingJob] = useState<boolean>(false);
   const [showCompareModal, setShowCompareModal] = useState<boolean>(false);
-  const [showSimilarModal, setShowSimilarModal] = useState<boolean>(false);
+  const [showSimilarModal, setShowSimilarModal] = useState<boolean>(() => user.pro && arrivedSearch() !== null);
   const [showLinkedInModal, setShowLinkedInModal] = useState<boolean>(false);
   const [showUpgrade, setShowUpgrade] = useState<boolean>(false);
   const [statusFilter, setStatusFilter] = useState<'pending' | 'all' | 'accepted' | 'rejected'>(
@@ -218,7 +219,15 @@ export default function App({ user, onSignOut }: AppProps) {
     store.read('master', [], LEGACY.master)
   );
 
-  const [find, setFind] = useState<FindState | null>(null);
+  const [find, setFind] = useState<FindState | null>(() => {
+    const from = arrivedSearch();
+    return from && { query: from.q, country: from.country, jobs: null, alert: from.place };
+  });
+  useEffect(() => {
+    if (!arrivedSearch()) return;
+    clearArrival();
+    window.history.replaceState(null, '', '/app');
+  }, []);
   const [details, setDetails] = useState<ApplicantDetails>(() =>
     store.read('details', { authorized: '', sponsorship: '', notice: '', salary: '' })
   );

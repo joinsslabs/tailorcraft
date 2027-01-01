@@ -15,6 +15,8 @@ export interface User extends UserDoc {
   is_admin: boolean;
 }
 
+export const userById = (env: Env, id: string) => readUser(env.db, id);
+
 async function readUser(db: Firestore, id: string): Promise<User | null> {
   const data = (await db.doc(`users/${id}`).get()).data() as UserDoc | undefined;
   if (!data) return null;

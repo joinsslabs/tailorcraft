@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { LogoMark } from './components/Logo';
 import { fetchMe, type User } from './lib/account';
+import './lib/alerts';
 import { api, reportError } from './lib/api';
 import { navigate, usePath } from './lib/router';
 import { Landing } from './pages/Landing';

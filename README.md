@@ -51,7 +51,7 @@ The script creates the database and the Hosting site, fills in placeholders for 
 
 Then:
 
-1. **Email:** sign-in codes are sent from the `EMAIL_FROM` mailbox in `functions/.env`, through its mail server (`SMTP_HOST`, currently Hostinger). Run `bash scripts/set-email.sh <project-id>` to check and save its password. Run it again whenever the password changes.
+1. **Email:** sign-in codes and job alerts are sent from the `EMAIL_FROM` mailbox in `functions/.env`, through its mail server (`SMTP_HOST`, currently Hostinger). Run `bash scripts/set-email.sh <project-id>` to check and save its password. Run it again whenever the password changes.
 2. **Paystack:** create a plan, put its `PLN_...` code in `PAYSTACK_PLAN_CODE` in `functions/.env`, and run `npx firebase-tools@16 functions:secrets:set TAILORCRAFTEDCV_PAYSTACK_SECRET_KEY --project <project-id>`. The site reads the price and billing interval from the plan.
 3. In the Paystack dashboard, set the webhook URL to `<SITE_URL>/api/billing/webhook`. Renewals and cancellations arrive there.
 4. Deploy again so the new values are used.
