@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Bookmark, Check, ExternalLink, MapPin, Search, X } from 'lucide-react';
+import { ArrowLeft, Bookmark, Check, ExternalLink, MapPin, MessagesSquare, Search, X } from 'lucide-react';
 import { newPreparation } from '../engine/applyAssistant';
 import { assessJob, COUNTRIES, markSkills, searchSimilarRoles, suggestedSearches, type DiscoveredJob, type JobListing } from '../engine/jobFinder';
 import { api } from '../lib/api';
@@ -31,6 +31,7 @@ interface SimilarJobsModalProps {
   onDetails: (details: ApplicantDetails) => void;
   onPreps: (update: (prev: Preparation[]) => Preparation[]) => void;
   onClose: () => void;
+  onPrepare: (job: JobListing) => void;
   onLoadRole: (job: DiscoveredJob) => void;
   onTrack: (job: DiscoveredJob, applied: boolean, resume: ResumeData) => void;
   onNotify: (msg: string) => void;
@@ -81,6 +82,7 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
   onDetails,
   onPreps,
   onClose,
+  onPrepare,
   onLoadRole,
   onTrack,
   onNotify,
@@ -393,6 +395,9 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
                   </button>
                   <button type="button" className="btn btn-quiet" aria-pressed={isKept(open)} onClick={() => keep(open)}>
                     <Bookmark size={16} fill={isKept(open) ? 'currentColor' : 'none'} /> {isKept(open) ? 'Saved' : 'Save'}
+                  </button>
+                  <button type="button" className="btn btn-quiet" onClick={() => onPrepare(listing(open))}>
+                    <MessagesSquare size={16} /> Interview prep
                   </button>
                   <a className="btn btn-quiet" href={open.url} target="_blank" rel="noopener noreferrer">
                     <ExternalLink size={16} /> Original

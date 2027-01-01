@@ -28,6 +28,7 @@ import type {
   Preparation,
   AISettings,
   ApplicationStatus,
+  InterviewPrep,
   MasterBullet,
   ResumeData,
   SavedSession,
@@ -53,6 +54,8 @@ import { ATSXRayView } from './components/ATSXRayView';
 import { ApplicationKitView } from './components/ApplicationKitView';
 import { SimilarJobsModal, type FindState } from './components/SimilarJobsModal';
 import { TrackerModal } from './components/TrackerModal';
+import { InterviewModal } from './components/InterviewModal';
+import { emptyPrep, prepKey } from './engine/interviewPrep';
 import { CompareModal } from './components/CompareModal';
 import { fromAdvert, type Candidate } from './engine/compareJobs';
 import { LinkedInMakeoverModal } from './components/LinkedInMakeoverModal';
@@ -75,6 +78,7 @@ const LEGACY = {
   master: 'tailorcraft_master_bullets_v1',
 };
 const MAX_SESSIONS = 50;
+const MAX_INTERVIEWS = 30;
 const grabJobBookmarklet = generateGrabJobBookmarklet();
 
 const BLANK_RESUME = normalizeResume({
@@ -219,6 +223,8 @@ export default function App({ user, onSignOut }: AppProps) {
     store.read('details', { authorized: '', sponsorship: '', notice: '', salary: '' })
   );
   const [preps, setPreps] = useState<Preparation[]>(() => store.read('preps', []));
+  const [interviews, setInterviews] = useState<InterviewPrep[]>(() => store.read('interviews', []));
+  const [interview, setInterview] = useState<{ job: JobListing; resume: ResumeData } | null>(null);
   const [keptJobs, setKeptJobs] = useState<JobListing[]>(() => store.read('keptJobs', []));
 
   const toastTimer = useRef<number>(undefined);
@@ -636,22 +642,38 @@ export default function App({ user, onSignOut }: AppProps) {
     showToast('Updated bullet with metrics');
   };
 
+  /** A saved application as a job, with its pay and location when Find & Apply found it. */
+  const jobOf = useCallback(
+    (s: SavedSession): JobListing => {
+      const [title, employer = ''] = s.name.split(' — ');
+      const { role, company } = employer ? { role: title, company: employer } : splitJobTitle(title);
+      return keptJobs.find((j) => s.jobUrl && j.url === s.jobUrl) ?? fromAdvert(s.id, role || title, s.company || company, s.jobUrl || '', s.jobDescription);
+    },
+    [keptJobs]
+  );
+  const activeJob = useCallback((): JobListing => {
+    const { role, company } = splitJobTitle(analysis.jobTitle);
+    const known = [...(find?.jobs ?? []), ...keptJobs].find((j) => jobUrl && j.url === jobUrl);
+    return known ? { ...known, description: jobDescription } : fromAdvert('active', role, company, jobUrl, jobDescription);
+  }, [analysis.jobTitle, find, keptJobs, jobUrl, jobDescription]);
+
+  const prepare = (job: JobListing, withResume: ResumeData) => {
+    if (!user.pro) return setShowUpgrade(true);
+    setShowSessionsModal(false);
+    setShowSimilarModal(false);
+    setInterview({ job, resume: withResume });
+  };
+
   /** Every job the app knows about, for the comparison. */
   const comparable = useMemo<Candidate[]>(() => {
     if (!showCompareModal) return [];
-    const { role, company } = splitJobTitle(analysis.jobTitle);
-    const known = [...(find?.jobs ?? []), ...keptJobs].find((j) => jobUrl && j.url === jobUrl);
     return [
-      { key: 'active', from: 'active', job: known ? { ...known, description: jobDescription } : fromAdvert('active', role, company, jobUrl, jobDescription) },
-      ...savedSessions.map((s): Candidate => {
-        const listed = keptJobs.find((j) => s.jobUrl && j.url === s.jobUrl);
-        const [title, employer = ''] = s.name.split(' — ');
-        return { key: s.id, from: 'saved', job: listed ?? fromAdvert(s.id, title, s.company || employer, s.jobUrl || '', s.jobDescription) };
-      }),
+      { key: 'active', from: 'active', job: activeJob() },
+      ...savedSessions.map((s): Candidate => ({ key: s.id, from: 'saved', job: jobOf(s) })),
       ...keptJobs.map((job): Candidate => ({ key: `kept-${job.id}`, from: 'saved', job })),
       ...(find?.jobs ?? []).map((job): Candidate => ({ key: `found-${job.id}`, from: 'found', job })),
     ];
-  }, [showCompareModal, analysis.jobTitle, find, keptJobs, jobUrl, jobDescription, savedSessions]);
+  }, [showCompareModal, activeJob, jobOf, find, keptJobs, savedSessions]);
 
   const handleLoadSession = (sess: SavedSession) => {
     setJobUrl(sess.jobUrl || '');
@@ -1277,7 +1299,7 @@ export default function App({ user, onSignOut }: AppProps) {
             </div>
           ) : (
             <div className="pane-body">
-              <ApplicationKitView key={analysis.jobTitle} resume={resume} analysis={analysis} onCopy={copyText} />
+              <ApplicationKitView key={analysis.jobTitle} resume={resume} analysis={analysis} onCopy={copyText} onPrepare={() => prepare(activeJob(), resume)} />
             </div>
           )}
         </section>
@@ -1404,6 +1426,7 @@ export default function App({ user, onSignOut }: AppProps) {
             else setShowUpgrade(true);
           }}
           onOpen={handleLoadSession}
+          onPrepare={(s) => prepare(jobOf(s), normalizeResume(s.resume))}
           onMove={handleUpdateSessionStatus}
           onEdit={(id, change) => {
             const next = savedSessions.map((s) => (s.id === id ? { ...s, ...change } : s));
@@ -1437,6 +1460,29 @@ export default function App({ user, onSignOut }: AppProps) {
             }
             setShowCompareModal(false);
           }}
+        />
+      )}
+
+      {interview && user.pro && (
+        <InterviewModal
+          key={prepKey(interview.job)}
+          job={interview.job}
+          resume={interview.resume}
+          excludedSkills={excludedSkills}
+          details={details}
+          aiSettings={aiSettings}
+          prep={interviews.find((p) => p.key === prepKey(interview.job)) ?? emptyPrep(prepKey(interview.job))}
+          onPrep={(update) =>
+            setInterviews((prev) => {
+              const key = prepKey(interview.job);
+              const changed = { ...update(prev.find((p) => p.key === key) ?? emptyPrep(key)), updatedAt: Date.now() };
+              const next = [changed, ...prev.filter((p) => p.key !== key)].slice(0, MAX_INTERVIEWS);
+              persist('interviews', next);
+              return next;
+            })
+          }
+          onClose={() => setInterview(null)}
+          onNotify={showToast}
         />
       )}
 
@@ -1479,6 +1525,7 @@ export default function App({ user, onSignOut }: AppProps) {
             })
           }
           onClose={() => setShowSimilarModal(false)}
+          onPrepare={(job) => prepare(job, resume)}
           onNotify={showToast}
           onLoadRole={(job: DiscoveredJob) => {
             setJobUrl(job.url);

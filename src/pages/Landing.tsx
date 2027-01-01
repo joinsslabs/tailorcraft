@@ -12,7 +12,7 @@ import { fetchPlan, formatPlan, type Plan, type User } from '../lib/account';
 const FREE = [
   'Match score and missing keywords for any job',
   'Accept, edit or reject every suggestion',
-  'Matching cover letter, recruiter message and interview prep',
+  'Matching cover letter, recruiter message and interview cheat sheet',
   'LinkedIn headline and About rewrite',
   'PDF, Word, Markdown and plain text export',
   'Application tracker',
@@ -24,6 +24,7 @@ const PRO = [
   'Save jobs and pick up any application later',
   'Apply assistant that tailors your resume, letter and answers',
   'Auto-fill button for application forms',
+  'Interview prep: likely questions from the advert, answers from your resume, timed practice',
 ];
 
 export function Landing({ user }: { user: User | null }) {
@@ -100,7 +101,7 @@ export function Landing({ user }: { user: User | null }) {
             <h2>Work from anywhere, or move for the job</h2>
             <p>
               Pro shows only fully remote jobs and jobs with a visa route, ranked against your resume.
-              Then it tailors your resume, drafts your answers and fills in the form.
+              Then it tailors your resume, drafts your answers, fills in the form and gets you ready for the interview.
             </p>
           </div>
           <ApplyArt />

@@ -164,6 +164,16 @@ export interface Preparation {
   sponsorship: ApplicantDetails['sponsorship'];
 }
 
+/** One job's interview practice. Answers are kept only once edited, so the rest follow the resume. */
+export interface InterviewPrep {
+  key: string;
+  answers: Record<string, string>;
+  /** Questions the person says they can answer. */
+  ready: string[];
+  custom: string[];
+  updatedAt: number;
+}
+
 export interface AISettings {
   provider: 'groq' | 'openrouter' | 'ollama' | 'gemini' | 'openai';
   apiKey: string;

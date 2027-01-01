@@ -7,12 +7,14 @@ interface ApplicationKitViewProps {
   resume: ResumeData;
   analysis: AnalysisResult;
   onCopy: (text: string, label: string) => void;
+  onPrepare: () => void;
 }
 
 export const ApplicationKitView: React.FC<ApplicationKitViewProps> = ({
   resume,
   analysis,
   onCopy,
+  onPrepare,
 }) => {
   const generated = generateApplicationKit(resume, analysis);
   // null means "follow the generated text"; typing pins your own version.
@@ -73,6 +75,9 @@ export const ApplicationKitView: React.FC<ApplicationKitViewProps> = ({
             <HelpCircle size={15} />
             <span>“Why I’m a Fit” Interview Cheat Sheet</span>
           </div>
+          <button type="button" className="btn-primary-sm" onClick={onPrepare}>
+            Practise the interview
+          </button>
         </div>
         <div className="prep-list">
           {generated.interviewPrep.map((item, idx) => (

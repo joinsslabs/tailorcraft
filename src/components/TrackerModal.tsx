@@ -15,6 +15,7 @@ interface TrackerModalProps {
   onSaveCurrent: () => void;
   onFindJobs: () => void;
   onOpen: (s: SavedSession) => void;
+  onPrepare: (s: SavedSession) => void;
   onMove: (id: string, status: ApplicationStatus) => void;
   onEdit: (id: string, change: Pick<SavedSession, 'note' | 'nextDate'>) => void;
   onDelete: (s: SavedSession) => void;
@@ -22,7 +23,7 @@ interface TrackerModalProps {
 }
 
 export const TrackerModal: React.FC<TrackerModalProps> = ({
-  sessions, excludedSkills, current, onClose, onSaveCurrent, onFindJobs, onOpen, onMove, onEdit, onDelete, onNotify,
+  sessions, excludedSkills, current, onClose, onSaveCurrent, onFindJobs, onOpen, onPrepare, onMove, onEdit, onDelete, onNotify,
 }) => {
   const [now] = useState(() => Date.now());
   const [over, setOver] = useState<ApplicationStatus | null>(null);
@@ -65,6 +66,11 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
         {step.followUp && (
           <button type="button" className="track-link" onClick={() => copyFollowUp(s)}>
             Copy a follow-up message
+          </button>
+        )}
+        {(s.status === 'interviewing' || s.status === 'applied') && s.jobDescription.trim() && (
+          <button type="button" className="track-link" onClick={() => onPrepare(s)}>
+            Prepare for the interview
           </button>
         )}
         <div className="track-actions">
