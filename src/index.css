@@ -2928,3 +2928,44 @@ dialog.modal-card.sync-modal { width: min(560px, calc(100vw - 24px)); max-width:
   .offer-compare .compare-table tr > :first-child { width: 78px; padding: 10px 4px; }
   .offer-compare .compare-name { font-size: 1rem; }
 }
+
+/* Getting started */
+dialog.guide { max-width: 640px; }
+.guide .modal-body { padding: 0; }
+.guide-head { position: relative; padding: 24px 28px 26px; background: var(--brand); color: var(--on-brand); }
+.guide-head ol { display: flex; gap: 8px; margin: 0 44px 22px 0; padding: 0; list-style: none; }
+.guide-head li { flex: 1; padding-top: 9px; border-top: 5px solid var(--brand-track); font-size: 14px; font-weight: 600; color: var(--on-brand-soft); }
+.guide-head li.is-on { border-color: var(--accent); color: var(--on-brand); }
+.guide-head h3 { margin: 0; font: 800 clamp(1.6rem, 5vw, 2.1rem)/1.1 var(--display); letter-spacing: -0.03em; }
+.guide-head h3:focus { outline: none; }
+.guide-close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 10px; background: none; color: inherit; cursor: pointer; }
+.guide-body { display: grid; gap: 16px; padding: 22px 28px 24px; font-size: 16px; line-height: 1.5; }
+.guide-body p { margin: 0; }
+.guide-body .modal-error { margin: 0; font-size: 15px; }
+.guide-drop { display: grid; justify-items: center; gap: 6px; width: 100%; padding: 34px 20px; border: 2px dashed color-mix(in srgb, var(--brand) 45%, #fff); border-radius: 18px; background: var(--tint); color: inherit; font: 400 15px/1.4 var(--sans); cursor: pointer; transition: background 0.15s; }
+.guide-drop:hover, .guide-drop.is-over { background: var(--tint-deep); }
+.guide-drop strong { font: 800 1.3rem/1.2 var(--display); letter-spacing: -0.02em; }
+.guide-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; }
+.guide-row .btn { display: inline-flex; align-items: center; gap: 8px; }
+.guide-body footer { padding-top: 14px; border-top: 1px solid var(--tint-deep); }
+.guide-body label { display: grid; gap: 6px; font-weight: 600; font-size: 15px; }
+.guide-link { display: flex; align-items: flex-end; gap: 10px; }
+.guide-link label { flex: 1; min-width: 0; }
+.guide-body .input-base, .guide-body .textarea-base { font-size: 16px; font-weight: 400; }
+.guide-link .input-base, .guide-link .btn { min-height: 46px; }
+.guide-score { display: flex; align-items: center; gap: 20px; padding: 18px 22px; border-radius: 16px; background: var(--tint); }
+.guide-score strong { font: 800 3.4rem/1 var(--display); letter-spacing: -0.05em; }
+.next-step { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 12px 12px 12px 20px; background: var(--tint-deep); }
+.next-step > div { flex: 1 1 190px; min-width: 0; }
+.next-step span { display: flex; gap: 5px; }
+.next-step i { width: 22px; height: 5px; border-radius: 3px; background: #fff; }
+.next-step i.is-done { background: var(--brand); }
+.next-step p { margin: 6px 0 0; font-size: 15.5px; font-weight: 600; line-height: 1.3; }
+.next-step p svg { vertical-align: -2px; }
+.next-step .btn { padding: 9px 15px; font-size: 15px; }
+.next-step-hide { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 9px; background: none; color: inherit; cursor: pointer; }
+.next-step-hide:hover { background: #fff; }
+@media (max-width: 620px) { .guide-head { padding: 20px; } .guide-body { padding: 18px 20px 22px; } .guide-score { padding: 16px; gap: 14px; } .guide-score strong { font-size: 2.7rem; } }
+/* The score panel counts reviewed edits too, and a phone needs the room for the edit itself. */
+@media (max-width: 1024px) { .next-step.is-edits { display: none; } }
+@media (max-width: 640px) { .next-step { padding: 8px 8px 8px 16px; } .next-step .btn { padding: 8px 12px; } }

@@ -66,6 +66,8 @@ import { fromAdvert, type Candidate } from './engine/compareJobs';
 import { LinkedInMakeoverModal } from './components/LinkedInMakeoverModal';
 import { AccountMenu } from './components/AccountMenu';
 import { Bookmarklet } from './components/Bookmarklet';
+import { Guide, NextStepBar } from './components/Guide';
+import { isOwnJob, isOwnResume, stepsDone, type GuideState, type Step } from './engine/guide';
 import { LogoMark } from './components/Logo';
 import { Modal } from './components/Modal';
 import { UpgradeModal } from './components/UpgradeModal';
@@ -447,6 +449,38 @@ export default function App({ user, onSignOut }: AppProps) {
     ]);
   }, [resume, resolvedSuggestions, statusMap]);
 
+  /** Opens by itself once, and only for someone who hasn't started anything here. */
+  const [guide, setGuide] = useState<GuideState | null>(() => store.read('guide', null));
+  const [guideAt, setGuideAt] = useState<1 | 2 | null>(() =>
+    guide === null && !showSimilarModal && savedSessions.length === 0 && !isOwnResume(draft.resume) && !isOwnJob(draft.jobDescription) ? 1 : null
+  );
+  const done = stepsDone(guide?.done ?? [], {
+    resume,
+    jobDescription,
+    reviewed: resolvedSuggestions.length,
+    pending: pendingCount,
+    saved: savedSessions.length,
+  });
+  if (guide && done.length > guide.done.length) setGuide({ ...guide, done });
+  useEffect(() => {
+    if (guide) store.write('guide', guide);
+  }, [guide, store]);
+  const closeGuide = () => {
+    setGuideAt(null);
+    setGuide((g) => g ?? { done: [], hidden: false });
+  };
+  const openDownload = () => {
+    setRightTab('preview');
+    setPane('resume');
+    setShowExportMenu(true);
+  };
+  const doStep = (step: Step) => {
+    if (step === 'resume') setGuideAt(1);
+    else if (step === 'job') setGuideAt(2);
+    else if (step === 'download') openDownload();
+    else if (step === 'save') handleSaveSession();
+  };
+
   const handleUndo = useCallback(() => {
     const last = history.at(-1);
     if (!last) return;
@@ -669,6 +703,14 @@ export default function App({ user, onSignOut }: AppProps) {
     persist('sessions', next);
   };
 
+  const loadJobLink = async (url: string) => {
+    const data = await api<{ description: string; originalUrl?: string }>(`/api/fetch-job?url=${encodeURIComponent(url)}`);
+    setJobUrl(data.originalUrl ?? url);
+    setJobDescription(data.description);
+    resetQueue();
+    return Boolean(data.originalUrl);
+  };
+
   /** The last link that failed, so the help shows only for that one. */
   const [blockedUrl, setBlockedUrl] = useState('');
   const handleFetchJobUrl = async () => {
@@ -679,14 +721,9 @@ export default function App({ user, onSignOut }: AppProps) {
     setFetchingJob(true);
     setBlockedUrl('');
     try {
-      const data = await api<{ description: string; originalUrl?: string }>(
-        `/api/fetch-job?url=${encodeURIComponent(jobUrl.trim())}`
-      );
-      if (data.originalUrl) setJobUrl(data.originalUrl);
-      setJobDescription(data.description);
-      resetQueue();
+      const foundOriginal = await loadJobLink(jobUrl.trim());
       showToast(
-        data.originalUrl
+        foundOriginal
           ? 'Loaded the job and found the original posting'
           : 'Loaded the job description'
       );
@@ -809,6 +846,7 @@ export default function App({ user, onSignOut }: AppProps) {
     }
     try {
       await run();
+      setGuide((g) => (g && !g.done.includes('download') ? { ...g, done: [...g.done, 'download'] } : g));
     } catch {
       showToast('The export failed. Please try again.');
     }
@@ -1021,6 +1059,10 @@ export default function App({ user, onSignOut }: AppProps) {
             sync={sync}
             onSync={() => (user.pro || sync.state === 'on' || sync.exists ? setShowSync(true) : setShowUpgrade(true))}
             onUpgrade={() => setShowUpgrade(true)}
+            onGuide={() => {
+              setGuide((g) => ({ done: g?.done ?? [], hidden: false }));
+              setGuideAt(1);
+            }}
             onSignOut={onSignOut}
             onNotify={showToast}
           />
@@ -1190,6 +1232,23 @@ export default function App({ user, onSignOut }: AppProps) {
 
         {/* Column 2: Accept / Reject Tailor Queue */}
         <section className="pane pane-center no-print">
+          {guide && !guide.hidden && (
+            <NextStepBar
+              done={done}
+              reviewed={resolvedSuggestions.length}
+              pending={pendingCount}
+              onDo={doStep}
+              onLetter={() => {
+                setGuide({ ...guide, hidden: true });
+                setRightTab('kit');
+                setPane('resume');
+              }}
+              onHide={() => {
+                setGuide({ ...guide, hidden: true });
+                showToast('Hidden. You can open the guide again from the account menu.');
+              }}
+            />
+          )}
           <MatchScore
             analysis={analysis}
             reviewed={resolvedSuggestions.length}
@@ -1264,11 +1323,7 @@ export default function App({ user, onSignOut }: AppProps) {
                   <button
                     type="button"
                     className="btn btn-accent"
-                    onClick={() => {
-                      setRightTab('preview');
-                      setPane('resume');
-                      setShowExportMenu(true);
-                    }}
+                    onClick={openDownload}
                   >
                     <Download size={16} /> Export resume
                   </button>
@@ -1611,7 +1666,55 @@ export default function App({ user, onSignOut }: AppProps) {
         />
       )}
 
-      {showSync && <SyncModal sync={sync} pro={user.pro} onClose={() => setShowSync(false)} onNotify={showToast} />}
+      {guideAt && !showSync && (
+        <Guide
+          start={guideAt}
+          resume={resume}
+          jobDescription={jobDescription}
+          analysis={analysis}
+          pending={pendingCount}
+          pro={user.pro}
+          onResume={replaceResume}
+          onBlank={() => {
+            closeGuide();
+            loadPreset('blank');
+          }}
+          onJobLink={async (url) => void (await loadJobLink(url))}
+          onJobText={(text) => {
+            setJobUrl('');
+            setJobDescription(text);
+            resetQueue();
+          }}
+          onNoJob={() => {
+            closeGuide();
+            if (!isOwnJob(jobDescription)) setJobDescription('');
+            setLeftTab('resume');
+            setPane('job');
+          }}
+          onFindJobs={() => {
+            closeGuide();
+            setShowSimilarModal(true);
+          }}
+          onReview={() => {
+            closeGuide();
+            if (pendingCount > 0) {
+              setStatusFilter('pending');
+              setCategoryFilter('all');
+              setPane('edits');
+            } else {
+              setRightTab('preview');
+              setPane('resume');
+            }
+          }}
+          onClose={closeGuide}
+        />
+      )}
+
+      {showSync && <SyncModal sync={sync} pro={user.pro} onClose={() => {
+        setShowSync(false);
+        // Work that just came from another device means there's nothing to get started with.
+        if (guide === null && isOwnResume(resume)) setGuideAt(null);
+      }} onNotify={showToast} />}
 
       {showUpgrade && <UpgradeModal onClose={() => setShowUpgrade(false)} />}
 

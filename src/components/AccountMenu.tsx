@@ -9,11 +9,12 @@ interface AccountMenuProps {
   sync: SyncState;
   onSync: () => void;
   onUpgrade: () => void;
+  onGuide: () => void;
   onSignOut: () => Promise<void>;
   onNotify: (msg: string) => void;
 }
 
-export function AccountMenu({ user, sync, onSync, onUpgrade, onSignOut, onNotify }: AccountMenuProps) {
+export function AccountMenu({ user, sync, onSync, onUpgrade, onGuide, onSignOut, onNotify }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -93,6 +94,16 @@ export function AccountMenu({ user, sync, onSync, onUpgrade, onSignOut, onNotify
             {user.pro && sync.state !== 'checking' && (
               <span>{sync.error ? 'Needs your attention' : sync.state === 'on' ? 'On' : sync.state === 'elsewhere' ? 'In another tab' : sync.exists ? 'Enter your code to join' : 'Off'}</span>
             )}
+          </button>
+          <button
+            type="button"
+            className="export-menu-item"
+            onClick={() => {
+              setOpen(false);
+              onGuide();
+            }}
+          >
+            <strong>Getting started guide</strong>
           </button>
           {sub && (
             <button type="button" className="export-menu-item" onClick={run(openBillingPortal)}>

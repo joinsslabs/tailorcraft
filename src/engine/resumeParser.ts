@@ -113,13 +113,16 @@ const looksLikeDuty = (line: string) => {
 
 /** Splits a job line into role, company and place, whichever of role and company comes first. */
 function splitJobLine(text: string, mayUseCommas: boolean): { role: string; company: string; location: string } {
+  // "Acme (Leeds | 2020 – 2023)" has lost its dates by now, leaving "(Leeds | )" or "(Leeds".
+  const place = text.match(/^(.+?)\s*\(([^()]+?)(?:\s*[|•,–—-]\s*\))?$/);
+  if (place) text = place[1];
   let parts = text.split(/\s*(?:\||@|—|–|\t|•)\s*|\s+-\s+|\s+at\s+(?=[A-Z])/).map(trimEdges).filter(Boolean);
   if (parts.length === 1 && mayUseCommas) {
     const comma = text.indexOf(',');
     if (comma > 0) parts = [trimEdges(text.slice(0, comma)), trimEdges(text.slice(comma + 1))].filter(Boolean);
   }
   let [role = '', company = ''] = parts;
-  const location = parts.slice(2).join(', ');
+  const location = [...parts.slice(2), place ? trimEdges(place[2]) : ''].filter(Boolean).join(', ');
   if (company && !isRole(role) && isRole(company)) [role, company] = [company, role];
   return { role, company, location };
 }
@@ -188,6 +191,11 @@ function parseProjects(lines: string[]): ResumeProject[] {
   for (const raw of lines) {
     const line = unbullet(raw);
     const last = out.at(-1);
+    const linked = line.match(/^([^:(]{2,60}?)\s*\(((?:https?:\/\/)?[\w-]+(?:\.[\w-]+)+[^\s)]*)\)\s*[:–—-]\s+(.+)$/);
+    if (linked) {
+      out.push({ id: `proj-parsed-${out.length}`, name: linked[1].trim(), link: linked[2], description: linked[3].trim() });
+      continue;
+    }
     const labelled = line.match(/^([^:]{2,45}):\s+(.+)$/) ?? line.match(/^([^|–—]{2,60}?)\s+[|–—-]\s+(.+)$/);
     const isTitle = !BULLET_PREFIX_RE.test(raw) && line.length < 60 && !/[.!?]$/.test(line) && !ACTION_RE.test(line) && /^[\p{Lu}\d]/u.test(line);
     if (labelled && (!last || last.description || !BULLET_PREFIX_RE.test(raw))) {
@@ -418,18 +426,20 @@ export function parseRawResumeText(raw: string): ResumeData {
         ]
       : [];
 
+  const projectList = parseProjects(projects);
   return {
     name: name || 'Your Name',
     headline: headline || jobs[0]?.role || 'Professional',
     email,
     phone,
     location,
-    links,
+    // A project's own link belongs with the project, not in the contact line.
+    links: links.filter((l) => !projectList.some((p) => p.link === l)),
     summary: summary.join(' ') || (sawSection ? headerText.join(' ') : unplaced[0] ?? ''),
     skills: skillGroups.length ? skillGroups : [{ id: 'sk-parsed-1', category: 'Core Skills', items: [] }],
     experience,
     education: parseEducation(education).map((e, i) => ({ id: `edu-parsed-${i}`, ...e })),
-    projects: parseProjects(projects),
+    projects: projectList,
   };
 }
 

@@ -257,3 +257,23 @@ test('people outside tech get the skills their adverts really ask for', () => {
     ['Conflict Management', 'Patrols', 'Physical Intervention']
   );
 });
+
+test('reads back the layout of its own Word download', () => {
+  const r = parseRawResumeText(`Test Person
+test@example.com  •  github.com/tperson
+EXPERIENCE
+Software Engineer II — Veloce Cloud   (San Francisco, CA | Mar 2023 – Present)
+• Built dashboards for 120K users.
+Nurse — City Clinic   (Remote | Jun 2020 – Feb 2023)
+• Cared for patients on two wards.
+PROJECTS
+StreamPulse (github.com/tperson/streampulse): Event dashboard built with React.
+EDUCATION
+B.S. in Computer Science — University of California, Davis (2020)`);
+  expect(r.experience.map((e) => [e.role, e.company, e.location, e.startDate, e.endDate])).toEqual([
+    ['Software Engineer II', 'Veloce Cloud', 'San Francisco, CA', 'Mar 2023', 'Present'],
+    ['Nurse', 'City Clinic', 'Remote', 'Jun 2020', 'Feb 2023'],
+  ]);
+  expect(r.projects?.[0]).toMatchObject({ name: 'StreamPulse', link: 'github.com/tperson/streampulse', description: 'Event dashboard built with React.' });
+  expect(r.links).toEqual(['github.com/tperson']);
+});
