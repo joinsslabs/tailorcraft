@@ -15,7 +15,7 @@ const FREE = [
   'Matching cover letter, recruiter message and interview cheat sheet',
   'LinkedIn headline and About rewrite',
   'PDF, Word, Markdown and plain text export',
-  'Application tracker',
+  'Application tracker, with a button that saves jobs from other websites',
 ];
 const PRO = [
   'Everything in Free',

@@ -75,7 +75,9 @@ import type { User } from './lib/account';
 import { api } from './lib/api';
 import { userStorage } from './lib/storage';
 import { countryOf, type DiscoveredJob, type JobListing } from './engine/jobFinder';
-import { generateGrabJobBookmarklet } from './engine/autoApplyHelper';
+import { alreadySaved, saveJobBookmarklet, type IncomingJob } from './engine/saveJob';
+import { arrivedJob, clearArrivedJob } from './lib/incoming';
+import { SaveJobModal } from './components/SaveJobModal';
 
 // Keys used before accounts existed, when the app was called TailorCraft.
 const LEGACY = {
@@ -86,7 +88,7 @@ const LEGACY = {
 };
 const MAX_SESSIONS = 50;
 const MAX_INTERVIEWS = 30;
-const grabJobBookmarklet = generateGrabJobBookmarklet();
+const saveButton = saveJobBookmarklet(window.location.origin);
 
 const BLANK_RESUME = normalizeResume({
   skills: [{ id: 'sk-1', category: 'Core Skills', items: [] }],
@@ -218,10 +220,12 @@ export default function App({ user, onSignOut }: AppProps) {
     store.read('master', [], LEGACY.master)
   );
 
+  const [incoming, setIncoming] = useState<IncomingJob | null>(arrivedJob);
   const [find, setFind] = useState<FindState | null>(() => {
     const from = arrivedSearch();
     return from && { query: from.q, country: from.country, jobs: null, alert: from.place };
   });
+  useEffect(clearArrivedJob, []);
   useEffect(() => {
     if (!arrivedSearch()) return;
     clearArrival();
@@ -353,7 +357,11 @@ export default function App({ user, onSignOut }: AppProps) {
   useEffect(() => {
     const save = () =>
       persist('draft', { jobUrl, jobDescription, resume, template, accentColor } satisfies Draft);
-    const timer = window.setTimeout(save, 400);
+    // Saves on closing only what the timer hasn't, so an old tab can't undo work done in a newer one.
+    const timer = window.setTimeout(() => {
+      window.removeEventListener('pagehide', save);
+      save();
+    }, 400);
     window.addEventListener('pagehide', save);
     return () => {
       window.clearTimeout(timer);
@@ -680,14 +688,41 @@ export default function App({ user, onSignOut }: AppProps) {
       template,
       accentColor,
     };
-    if (savedSessions.length >= MAX_SESSIONS) {
+    // A job that was saved for later gets this resume, rather than a second card.
+    const waiting = savedSessions.find((s) => s.untailored && s.jobDescription === jobDescription);
+    if (!waiting && savedSessions.length >= MAX_SESSIONS) {
       showToast(`You have ${MAX_SESSIONS} saved applications. Delete one to save another.`);
       return;
     }
-    const next = [newSession, ...savedSessions];
+    if (waiting) Object.assign(newSession, { ...waiting, resume, template, accentColor, untailored: undefined, updatedAt: Date.now() });
+    const next = [newSession, ...savedSessions.filter((s) => s !== waiting)];
     setSavedSessions(next);
     persist('sessions', next);
     showToast(`Saved "${newSession.name}"`);
+  };
+
+  const addIncoming = (job: IncomingJob): boolean => {
+    if (savedSessions.length >= MAX_SESSIONS) {
+      showToast(`You have ${MAX_SESSIONS} saved applications. Delete one to save another.`);
+      return false;
+    }
+    const entry: SavedSession = {
+      id: `sess-${crypto.randomUUID()}`,
+      name: [job.title, job.company].filter(Boolean).join(' — '),
+      company: job.company || undefined,
+      jobUrl: job.url || undefined,
+      status: 'draft',
+      updatedAt: Date.now(),
+      jobDescription: job.description,
+      untailored: true,
+      resume,
+      template,
+      accentColor,
+    };
+    const next = [entry, ...savedSessions];
+    setSavedSessions(next);
+    persist('sessions', next);
+    return true;
   };
 
   const handleUpdateSessionStatus = (id: string, status: ApplicationStatus) => {
@@ -817,9 +852,11 @@ export default function App({ user, onSignOut }: AppProps) {
   const handleLoadSession = (sess: SavedSession) => {
     setJobUrl(sess.jobUrl || '');
     setJobDescription(sess.jobDescription);
-    setResume(normalizeResume(sess.resume));
-    setTemplate(sess.template);
-    setAccentColor(sess.accentColor);
+    if (!sess.untailored) {
+      setResume(normalizeResume(sess.resume));
+      setTemplate(sess.template);
+      setAccentColor(sess.accentColor);
+    }
     resetQueue();
     setShowSessionsModal(false);
     showToast(`Loaded "${sess.name}"`);
@@ -1145,15 +1182,15 @@ export default function App({ user, onSignOut }: AppProps) {
                     <div className="grab-hint-row" role="status">
                       <p>That link wouldn’t load. Open the job, copy its text and paste it below.</p>
                       <p className="grab-desktop">
-                        If this happens often, drag{' '}
+                        Or drag{' '}
                         <Bookmarklet
-                          href={grabJobBookmarklet}
+                          href={saveButton}
                           className="grab-bookmarklet-link"
                           onCopied={() => showToast('Bookmark code copied. Paste it as the address of a new bookmark.')}
                         >
-                          Copy job text
+                          Save to TailorCraftedCV
                         </Bookmarklet>{' '}
-                        to your bookmarks bar, then click it on any job page.
+                        to your bookmarks bar and click it on the job’s page. It works on most sites.
                       </p>
                     </div>
                   )}
@@ -1589,12 +1626,13 @@ export default function App({ user, onSignOut }: AppProps) {
             else setShowUpgrade(true);
           }}
           onOpen={handleLoadSession}
-          onPrepare={(s) => prepare(jobOf(s), normalizeResume(s.resume))}
+          onPrepare={(s) => prepare(jobOf(s), s.untailored ? resume : normalizeResume(s.resume))}
           onMove={handleUpdateSessionStatus}
           resume={resume}
           pro={user.pro}
           onUpgrade={() => setShowUpgrade(true)}
           needsVisa={preps.some((p) => p.sponsorship === 'Yes') || keptJobs.some((j) => j.visa)}
+          saveButton={saveButton}
           rates={details.rates ?? {}}
           onRates={(rates) => {
             const next = { ...details, rates };
@@ -1666,7 +1704,35 @@ export default function App({ user, onSignOut }: AppProps) {
         />
       )}
 
-      {guideAt && !showSync && (
+      {incoming && !showSync && (
+        <SaveJobModal
+          job={incoming}
+          resume={resume}
+          excludedSkills={excludedSkills}
+          existing={alreadySaved(incoming, savedSessions)}
+          onSave={addIncoming}
+          onTailor={(job) => {
+            if (!addIncoming(job)) return;
+            setIncoming(null);
+            setJobUrl(job.url);
+            setJobDescription(job.description);
+            resetQueue();
+            setPane('edits');
+            setGuideAt(isOwnResume(resume) ? null : 1);
+          }}
+          onOpen={(s) => {
+            setIncoming(null);
+            handleLoadSession(s);
+          }}
+          onBoard={() => {
+            setIncoming(null);
+            setShowSessionsModal(true);
+          }}
+          onClose={() => setIncoming(null)}
+        />
+      )}
+
+      {guideAt && !showSync && !incoming && (
         <Guide
           start={guideAt}
           resume={resume}
@@ -1787,6 +1853,7 @@ export default function App({ user, onSignOut }: AppProps) {
                   accentColor,
                 }),
                 resume: tailored,
+                untailored: undefined,
                 updatedAt: Date.now(),
               };
               if (markApplied) entry = moveTo(entry, 'applied', Date.now());

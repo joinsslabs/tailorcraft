@@ -6,6 +6,7 @@ import type { ApplicationStatus, ResumeData, SavedSession } from '../types';
 import { fitOf } from './JobBits';
 import { Modal } from './Modal';
 import { OffersPanel } from './OffersPanel';
+import { SaveAnywhere } from './SaveJobModal';
 import { ProgressPanel } from './ProgressPanel';
 
 interface TrackerModalProps {
@@ -31,19 +32,20 @@ interface TrackerModalProps {
   needsVisa: boolean;
   rates: Record<string, number>;
   onRates: (rates: Record<string, number>) => void;
+  saveButton: string;
 }
 
 export const TrackerModal: React.FC<TrackerModalProps> = ({
   sessions, excludedSkills, current, onClose, onSaveCurrent, onFindJobs, onOpen, onPrepare, onMove, onEdit, onDelete, onNotify,
-  resume, pro, onUpgrade, goal, onGoal, needsVisa, rates, onRates,
+  resume, pro, onUpgrade, goal, onGoal, needsVisa, rates, onRates, saveButton,
 }) => {
   const [now] = useState(() => Date.now());
   const [view, setView] = useState<'board' | 'progress' | 'offers'>('board');
   const [offerId, setOfferId] = useState<string | null>(null);
   const [over, setOver] = useState<ApplicationStatus | null>(null);
   const scores = useMemo(
-    () => new Map(sessions.map((s) => [s.id, s.jobDescription.trim() ? analyzeResumeAgainstJD(s.resume, s.jobDescription, new Map(), excludedSkills).atsScore : null])),
-    [sessions, excludedSkills]
+    () => new Map(sessions.map((s) => [s.id, s.jobDescription.trim() ? analyzeResumeAgainstJD(s.untailored ? resume : s.resume, s.jobDescription, new Map(), excludedSkills).atsScore : null])),
+    [sessions, excludedSkills, resume]
   );
   const due = sessions.filter((s) => nextStep(s, now).due).length;
 
@@ -68,7 +70,7 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
             {company && <span>{company}</span>}
           </div>
           {score !== null && (
-            <b className={`job-row-fit fit-${fitOf(score).level}`} title="How well the saved resume matches this job">
+            <b className={`job-row-fit fit-${fitOf(score).level}`} title={s.untailored ? 'How well your resume matches this job' : 'How well the saved resume matches this job'}>
               {score}%
             </b>
           )}
@@ -236,6 +238,8 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
           </button>
         </div>
       )}
+
+      <SaveAnywhere href={saveButton} onCopied={() => onNotify('Copied. Or drag the button to your bookmarks bar.')} />
 
       <div className="track-board">
         {STAGES.map((st) => {

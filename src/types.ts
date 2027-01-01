@@ -163,6 +163,8 @@ export interface SavedSession {
   /** When the note or date last changed, which doesn't move the card. */
   editedAt?: number;
   jobDescription: string;
+  /** Saved for later and not tailored yet, so it opens with the resume in the editor, not the copy below. */
+  untailored?: boolean;
   resume: ResumeData;
   template: TemplateId;
   accentColor: string;

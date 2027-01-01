@@ -2969,3 +2969,24 @@ dialog.guide { max-width: 640px; }
 /* The score panel counts reviewed edits too, and a phone needs the room for the edit itself. */
 @media (max-width: 1024px) { .next-step.is-edits { display: none; } }
 @media (max-width: 640px) { .next-step { padding: 8px 8px 8px 16px; } .next-step .btn { padding: 8px 12px; } }
+
+/* Save from any site */
+dialog.save-job { max-width: 620px; }
+.save-job .modal-body, .save-job form { display: grid; gap: 16px; }
+.save-job .modal-header { margin: 0; }
+.save-job p { margin: 0; font-size: 16px; line-height: 1.5; }
+.save-job p svg { vertical-align: -3px; }
+.save-job-names { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; }
+.save-job label { display: grid; gap: 6px; font-size: 15px; font-weight: 600; }
+.save-job .input-base, .save-job .textarea-base { font-size: 16px; font-weight: 400; }
+.save-job summary { cursor: pointer; font-size: 15px; font-weight: 600; }
+.save-job details textarea { margin-top: 8px; }
+.save-anywhere { margin: 0 0 16px; padding: 14px 18px; border-radius: 14px; background: var(--tint); font-size: 15px; line-height: 1.5; }
+.save-anywhere summary { cursor: pointer; font-weight: 600; }
+.save-anywhere-computer { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 28px; padding: 14px 0 4px; }
+.save-anywhere-button { flex: none; padding: 12px 18px; border-radius: 12px; background: var(--accent); color: var(--on-accent); font: 700 15.5px var(--sans); text-decoration: none; cursor: grab; }
+.save-anywhere ol { flex: 1 1 320px; display: grid; gap: 4px; margin: 0; padding-left: 20px; }
+.save-anywhere kbd { padding: 1px 6px; border-radius: 5px; background: #fff; font: 600 13px var(--sans); }
+.save-anywhere-phone { display: none; margin: 10px 0 0; }
+@media (hover: none) { .save-anywhere-computer { display: none; } .save-anywhere-phone { display: block; } }
+@media (max-width: 560px) { .save-job-names { grid-template-columns: minmax(0, 1fr); } }

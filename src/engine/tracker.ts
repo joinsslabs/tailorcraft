@@ -58,6 +58,7 @@ export function nextStep(s: SavedSession, now: number): { text: string; due: boo
     if (since >= FOLLOW_UP_DAYS) return { text: `Sent ${days(since)} ago. Time to follow up`, due: true, followUp: true };
     return { text: since < 1 ? 'Sent today' : `Sent ${days(since)} ago`, due: false, followUp: false };
   }
+  if (status === 'draft' && s.untailored) return { text: 'Tailor your resume for it', due: false, followUp: false };
   if (status === 'draft') return { text: 'Finish it and apply', due: false, followUp: false };
   if (status === 'interviewing') return { text: 'Add the interview date', due: false, followUp: false };
   return { text: 'Reply before the offer expires', due: false, followUp: false };
