@@ -15,7 +15,6 @@ import {
   FolderOpen,
   Link2,
   ExternalLink,
-  Trash2,
   Upload,
   Columns2,
   Gauge,
@@ -53,6 +52,9 @@ import { ResumeEditor } from './components/ResumeEditor';
 import { ATSXRayView } from './components/ATSXRayView';
 import { ApplicationKitView } from './components/ApplicationKitView';
 import { SimilarJobsModal, type FindState } from './components/SimilarJobsModal';
+import { TrackerModal } from './components/TrackerModal';
+import { CompareModal } from './components/CompareModal';
+import { fromAdvert, type Candidate } from './engine/compareJobs';
 import { LinkedInMakeoverModal } from './components/LinkedInMakeoverModal';
 import { AccountMenu } from './components/AccountMenu';
 import { Bookmarklet } from './components/Bookmarklet';
@@ -165,7 +167,6 @@ export default function App({ user, onSignOut }: AppProps) {
   const [showSimilarModal, setShowSimilarModal] = useState<boolean>(false);
   const [showLinkedInModal, setShowLinkedInModal] = useState<boolean>(false);
   const [showUpgrade, setShowUpgrade] = useState<boolean>(false);
-  const [trackerFilter, setTrackerFilter] = useState<'all' | ApplicationStatus>('all');
   const [statusFilter, setStatusFilter] = useState<'pending' | 'all' | 'accepted' | 'rejected'>(
     'pending'
   );
@@ -550,7 +551,7 @@ export default function App({ user, onSignOut }: AppProps) {
   const handleUpdateSessionStatus = (id: string, status: ApplicationStatus) => {
     const next = savedSessions.map((s) =>
       s.id === id
-        ? { ...s, status, appliedAt: status === 'applied' && !s.appliedAt ? Date.now() : s.appliedAt }
+        ? { ...s, status, updatedAt: Date.now(), appliedAt: status === 'applied' && !s.appliedAt ? Date.now() : s.appliedAt }
         : s
     );
     setSavedSessions(next);
@@ -634,6 +635,23 @@ export default function App({ user, onSignOut }: AppProps) {
     flashHighlight([bulletId]);
     showToast('Updated bullet with metrics');
   };
+
+  /** Every job the app knows about, for the comparison. */
+  const comparable = useMemo<Candidate[]>(() => {
+    if (!showCompareModal) return [];
+    const { role, company } = splitJobTitle(analysis.jobTitle);
+    const known = [...(find?.jobs ?? []), ...keptJobs].find((j) => jobUrl && j.url === jobUrl);
+    return [
+      { key: 'active', from: 'active', job: known ? { ...known, description: jobDescription } : fromAdvert('active', role, company, jobUrl, jobDescription) },
+      ...savedSessions.map((s): Candidate => {
+        const listed = keptJobs.find((j) => s.jobUrl && j.url === s.jobUrl);
+        const [title, employer = ''] = s.name.split(' — ');
+        return { key: s.id, from: 'saved', job: listed ?? fromAdvert(s.id, title, s.company || employer, s.jobUrl || '', s.jobDescription) };
+      }),
+      ...keptJobs.map((job): Candidate => ({ key: `kept-${job.id}`, from: 'saved', job })),
+      ...(find?.jobs ?? []).map((job): Candidate => ({ key: `found-${job.id}`, from: 'found', job })),
+    ];
+  }, [showCompareModal, analysis.jobTitle, find, keptJobs, jobUrl, jobDescription, savedSessions]);
 
   const handleLoadSession = (sess: SavedSession) => {
     setJobUrl(sess.jobUrl || '');
@@ -741,14 +759,14 @@ export default function App({ user, onSignOut }: AppProps) {
               onClick={() => setShowSessionsModal(true)}
             >
               <FolderOpen size={14} />
-              <span>Saved ({savedSessions.length})</span>
+              <span>Applications ({savedSessions.length})</span>
             </button>
 
             <button
               type="button"
               className="btn-topbar"
               onClick={() => setShowCompareModal(true)}
-              title="Compare your resume against all saved jobs"
+              title="Compare your active job with better matches"
             >
               <Columns2 size={14} />
               <span>Compare</span>
@@ -1370,141 +1388,56 @@ export default function App({ user, onSignOut }: AppProps) {
 
       {/* Saved Sessions / Application Tracker Modal */}
       {showSessionsModal && (
-        <Modal label="Saved applications" className="modal-wide" onClose={() => setShowSessionsModal(false)}>
-            <div className="modal-header">
-              <h3>Application Tracker & Saved Resumes</h3>
-              <button
-                type="button"
-                className="btn-icon-close"
-                aria-label="Close"
-                onClick={() => setShowSessionsModal(false)}
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <div className="filter-pills" style={{ marginBottom: 12 }}>
-              {(['all', 'draft', 'applied', 'interviewing', 'offer'] as const).map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  className={`filter-pill ${trackerFilter === st ? 'active' : ''}`}
-                  onClick={() => setTrackerFilter(st)}
-                >
-                  {st.charAt(0).toUpperCase() + st.slice(1)}
-                </button>
-              ))}
-            </div>
-            {savedSessions.length === 0 ? (
-              <p className="modal-desc">
-                No saved applications yet. Click <strong>Save</strong> in the top bar to snapshot
-                your current job + tailored resume.
-              </p>
-            ) : (
-              <div className="sessions-list">
-                {savedSessions
-                  .filter((s) => trackerFilter === 'all' || (s.status || 'draft') === trackerFilter)
-                  .map((s) => (
-                    <div key={s.id} className="session-row">
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div className="session-name">{s.name}</div>
-                        {s.jobUrl && (
-                          <a
-                            href={s.jobUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="session-url"
-                          >
-                            {s.jobUrl}
-                          </a>
-                        )}
-                        <div className="session-date">
-                          Updated {new Date(s.updatedAt).toLocaleString()}
-                        </div>
-                      </div>
-                      <select
-                        className="select-sm"
-                        aria-label={`Status of ${s.name}`}
-                        value={s.status || 'draft'}
-                        onChange={(e) =>
-                          handleUpdateSessionStatus(s.id, e.target.value as ApplicationStatus)
-                        }
-                      >
-                        <option value="draft">Draft</option>
-                        <option value="applied">Applied</option>
-                        <option value="interviewing">Interviewing</option>
-                        <option value="offer">Offer</option>
-                      </select>
-                      <button
-                        type="button"
-                        className="btn-primary-sm"
-                        onClick={() => handleLoadSession(s)}
-                      >
-                        Load
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-icon-danger"
-                        aria-label={`Delete ${s.name}`}
-                        onClick={() => handleDeleteSession(s)}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  ))}
-              </div>
-            )}
-        </Modal>
+        <TrackerModal
+          sessions={savedSessions}
+          excludedSkills={excludedSkills}
+          current={
+            jobDescription.trim() && !savedSessions.some((s) => s.jobDescription === jobDescription || (jobUrl && s.jobUrl === jobUrl.trim()))
+              ? { title: splitJobTitle(analysis.jobTitle).role || 'This job', score: analysis.atsScore }
+              : null
+          }
+          onClose={() => setShowSessionsModal(false)}
+          onSaveCurrent={handleSaveSession}
+          onFindJobs={() => {
+            setShowSessionsModal(false);
+            if (user.pro) setShowSimilarModal(true);
+            else setShowUpgrade(true);
+          }}
+          onOpen={handleLoadSession}
+          onMove={handleUpdateSessionStatus}
+          onEdit={(id, change) => {
+            const next = savedSessions.map((s) => (s.id === id ? { ...s, ...change } : s));
+            setSavedSessions(next);
+            persist('sessions', next);
+          }}
+          onDelete={handleDeleteSession}
+          onNotify={showToast}
+        />
       )}
 
-      {/* Side-by-Side Job Comparison Modal */}
       {showCompareModal && (
-        <Modal label="Compare jobs" className="modal-wide" onClose={() => setShowCompareModal(false)}>
-            <div className="modal-header">
-              <h3>Side-by-Side Job Match Comparison</h3>
-              <button
-                type="button"
-                className="btn-icon-close"
-                aria-label="Close"
-                onClick={() => setShowCompareModal(false)}
-              >
-                <X size={16} />
-              </button>
-            </div>
-            <p className="modal-desc">
-              Scores your current resume against your active job and any saved jobs so you can see
-              where you’re the strongest fit.
-            </p>
-            <div className="compare-grid">
-              {[
-                { id: 'current', name: `${analysis.jobTitle} (Active)`, jd: jobDescription },
-                ...savedSessions.slice(0, 3).map((s) => ({
-                  id: s.id,
-                  name: s.name,
-                  jd: s.jobDescription,
-                })),
-              ].map((item) => {
-                const res = analyzeResumeAgainstJD(resume, item.jd, new Map(), excludedSkills);
-                const topMissing = res.keywords
-                  .filter((k) => !k.presentInResume)
-                  .slice(0, 4)
-                  .map((k) => k.term);
-                return (
-                  <div key={item.id} className="compare-card">
-                    <div className="compare-score">{res.atsScore}%</div>
-                    <div className="compare-title">{item.name}</div>
-                    <div className="compare-meta">
-                      {res.matchedCount}/{res.totalKeywords} keywords matched
-                    </div>
-                    {topMissing.length > 0 && (
-                      <div className="compare-missing">
-                        Top gaps: {topMissing.join(', ')}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-        </Modal>
+        <CompareModal
+          resume={resume}
+          excludedSkills={excludedSkills}
+          candidates={comparable}
+          onClose={() => setShowCompareModal(false)}
+          onFindJobs={() => {
+            setShowCompareModal(false);
+            if (user.pro) setShowSimilarModal(true);
+            else setShowUpgrade(true);
+          }}
+          onOpen={({ key, job }) => {
+            const saved = savedSessions.find((s) => s.id === key);
+            if (saved) handleLoadSession(saved);
+            else {
+              setJobUrl(job.url);
+              setJobDescription(job.description);
+              resetQueue();
+              showToast(`Loaded "${job.title}" into TailorCraftedCV`);
+            }
+            setShowCompareModal(false);
+          }}
+        />
       )}
 
       {showUpgrade && <UpgradeModal onClose={() => setShowUpgrade(false)} />}

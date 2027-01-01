@@ -5,6 +5,7 @@ import { assessJob, COUNTRIES, markSkills, searchSimilarRoles, suggestedSearches
 import { api } from '../lib/api';
 import type { AISettings, ApplicantDetails, Preparation, ResumeData, SavedSession } from '../types';
 import { ApplyAssistant } from './ApplyAssistant';
+import { Dial, fitOf, JobTags } from './JobBits';
 import { Modal } from './Modal';
 
 /** The parts of Find & Apply that survive closing the window. */
@@ -44,24 +45,6 @@ const listing = ({ id, title, company, location, url, description, source, sourc
   id, title, company, location, url, description, source, sourceUrl, salary, remote, visa, visaNote, postedAt, relevance,
 });
 
-const fitOf = (score: number | null) =>
-  score === null
-    ? { level: 'none', label: 'Too little detail to score' }
-    : score >= 60
-      ? { level: 'high', label: 'Strong match' }
-      : score >= 35
-        ? { level: 'mid', label: 'Fair match' }
-        : { level: 'low', label: 'Weak match' };
-
-const JobTags = ({ job }: { job: JobListing }) =>
-  (job.remote || job.visa) && (
-    <span className="job-tags">
-      {job.remote && <b className="tag-remote">Fully remote</b>}
-      {job.visa === 'stated' && <b className="tag-visa">Visa help offered</b>}
-      {job.visa === 'possible' && <b className="tag-ask">Visa possible, ask</b>}
-    </span>
-  );
-
 /** Employers that hire from abroad but whose own sites can't be searched from here. */
 const ELSEWHERE = [
   ['KPMG Malta', 'https://kpmgmalta.peoplehr.net/jobboard'],
@@ -70,16 +53,6 @@ const ELSEWHERE = [
   ['Philips', 'https://www.careers.philips.com/global/en'],
   ['Emirates Group', 'https://www.emiratesgroupcareers.com/'],
 ];
-
-const Dial = ({ score }: { score: number }) => (
-  <svg className={`job-dial fit-${fitOf(score).level}`} viewBox="0 0 80 80" aria-hidden="true">
-    <circle cx="40" cy="40" r="33" pathLength="100" />
-    <circle cx="40" cy="40" r="33" pathLength="100" strokeDasharray={`${score} 100`} transform="rotate(-90 40 40)" />
-    <text x="40" y="47" textAnchor="middle">
-      {score}%
-    </text>
-  </svg>
-);
 
 /** The advert as sent starts with "Title — Company", which the page already shows. */
 const advertBody = (job: JobListing) =>
@@ -133,6 +106,7 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
       .catch((err: Error) => setError(err.message));
   }, []);
 
+  const elsewhere = ELSEWHERE.find(([name]) => query.toLowerCase().includes(name.split(' ')[0].toLowerCase()));
   const statusOf = (job: DiscoveredJob) => sessions.find((s) => s.jobUrl === job.url)?.status;
 
   const search = async (words: string, where: string) => {
@@ -343,7 +317,7 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
                   : jobs?.length
                     ? 'Loosen a filter to see the rest.'
                     : jobs
-                      ? 'Only fully remote jobs and jobs with a visa route are shown. Try a shorter title, or any country.'
+                      ? (elsewhere ? `${elsewhere[0]}’s site can’t be searched from here. Use its link below.` : 'Only fully remote jobs and jobs with a visa route are shown. Try a shorter title, or any country.')
                       : 'Fully remote jobs and jobs with a visa route, scored against your resume.'}
               </p>
               {view === 'mine' ? (

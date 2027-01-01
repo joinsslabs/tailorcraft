@@ -133,6 +133,9 @@ export interface SavedSession {
   jobUrl?: string;
   status: ApplicationStatus;
   appliedAt?: number;
+  /** An interview or reminder date, as YYYY-MM-DD. */
+  nextDate?: string;
+  note?: string;
   updatedAt: number;
   jobDescription: string;
   resume: ResumeData;

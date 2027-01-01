@@ -1,0 +1,53 @@
+import type { ApplicationStatus, SavedSession } from '../types';
+
+export const STAGES: { id: ApplicationStatus; name: string; empty: string }[] = [
+  { id: 'draft', name: 'Draft', empty: 'Jobs you’re still preparing' },
+  { id: 'applied', name: 'Applied', empty: 'Sent, waiting to hear back' },
+  { id: 'interviewing', name: 'Interviewing', empty: 'Interviews booked or done' },
+  { id: 'offer', name: 'Offer', empty: 'The good news goes here' },
+];
+
+const DAY = 86_400_000;
+const FOLLOW_UP_DAYS = 7;
+
+const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
+/** A date input's value as a moment in the person's own time zone. */
+const dayOf = (date: string) => new Date(`${date}T00:00`).getTime();
+const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
+
+/** What to do next about an application, and whether it needs doing now. */
+export function nextStep(s: SavedSession, now: number): { text: string; due: boolean; followUp: boolean } {
+  const status = s.status || 'draft';
+  if (s.nextDate && Number.isFinite(dayOf(s.nextDate))) {
+    const left = Math.round((dayOf(s.nextDate) - midnight(now)) / DAY);
+    const what = status === 'interviewing' ? 'Interview' : 'Reminder';
+    if (left >= 0) return { text: left === 0 ? `${what} today` : left === 1 ? `${what} tomorrow` : `${what} in ${days(left)}`, due: left <= 1, followUp: false };
+    if (status === 'interviewing') return { text: 'Interview done. Send a thank-you note', due: left >= -3, followUp: false };
+    return { text: `${what} was ${days(-left)} ago`, due: true, followUp: false };
+  }
+  if (status === 'applied') {
+    const since = Math.round((midnight(now) - midnight(s.appliedAt ?? s.updatedAt)) / DAY);
+    if (since >= FOLLOW_UP_DAYS) return { text: `Sent ${days(since)} ago. Time to follow up`, due: true, followUp: true };
+    return { text: since < 1 ? 'Sent today' : `Sent ${days(since)} ago`, due: false, followUp: false };
+  }
+  if (status === 'draft') return { text: 'Finish it and apply', due: false, followUp: false };
+  if (status === 'interviewing') return { text: 'Add the interview date', due: false, followUp: false };
+  return { text: 'Reply before the offer expires', due: false, followUp: false };
+}
+
+/** Applications that need attention first, then the most recently changed. */
+export const byUrgency = (now: number) => (a: SavedSession, b: SavedSession) =>
+  Number(nextStep(b, now).due) - Number(nextStep(a, now).due) || b.updatedAt - a.updatedAt;
+
+/** Splits "Nurse — Acme" when the company wasn't saved on its own. */
+export function titleOf(s: SavedSession): { title: string; company: string } {
+  const [title, rest = ''] = s.name.split(' — ');
+  return { title, company: s.company || rest };
+}
+
+/** A short message that says only what the app knows is true. */
+export function followUpMessage(s: SavedSession): string {
+  const { title, company } = titleOf(s);
+  const sent = new Date(s.appliedAt ?? s.updatedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long' });
+  return `Hello,\n\nI applied for the ${title} role${company ? ` at ${company}` : ''} on ${sent} and I’m still very interested. Could you tell me where the process stands, or whether you need anything else from me?\n\nThank you,\n${s.resume.name}`;
+}

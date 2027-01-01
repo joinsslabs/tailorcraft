@@ -319,6 +319,9 @@ export function broaden(query: string): string {
 const levelOf = (title: string) =>
   /\b(junior|jr|entry|intern|graduate)\b/i.test(title) ? 0 : /\b(staff|principal|distinguished)\b/i.test(title) ? 3 : /\b(senior|sr|lead)\b/i.test(title) ? 2 : 1;
 
+/** Some employers don't date their adverts. Those sort as a month old rather than last. */
+const datedAt = (j: { postedAt: number }) => j.postedAt || Date.now() - 30 * 24 * HOUR;
+
 const MIN_RELEVANCE = 0.6;
 const MAX_PER_EMPLOYER = 8;
 /** Adverts read per search: likely ones first, then a few from employers that rarely sponsor. */
@@ -455,7 +458,7 @@ export function readLuxoft(html: string): Omit<Opening, 'advert'>[] {
         company: 'Luxoft',
         location: city.includes(country) ? city : `${city}, ${country}`,
         url: `https://career.luxoft.com${path}`,
-        postedAt: 0,
+        postedAt: 0, // Luxoft doesn't say.
         remote: /^remote/i.test(city),
         visaNote: tags.some((t) => /relocation friendly/i.test(t))
           ? 'Luxoft marks this role “Relocation friendly”. Ask if that includes a visa.'
@@ -468,8 +471,18 @@ export function readLuxoft(html: string): Omit<Opening, 'advert'>[] {
 }
 
 async function luxoftOpenings(words: string): Promise<Opening[]> {
-  const list = await fromPage(`https://career.luxoft.com/jobs?${new URLSearchParams({ perPage: '60', keyword: words })}`, 60, readLuxoft);
-  return (list ?? []).map((j) => ({
+  const page = async (n: number) =>
+    (await fromPage(
+      `https://career.luxoft.com/jobs?${new URLSearchParams({ perPage: '60', ...(words && { keyword: words }), ...(n > 1 && { page: String(n) }) })}`,
+      60,
+      readLuxoft
+    )) ?? [];
+  const first = await page(1);
+  // Luxoft lists the same role once per city, so one full page can hold only a few different roles.
+  const more = first.length < 60 ? [] : await Promise.all((words ? [2, 3] : [2, 3, 4, 5]).map(page));
+  const ids = new Set<string>();
+  const list = [first, ...more].flat().filter((j) => !ids.has(j.id) && ids.add(j.id));
+  return list.map((j) => ({
     ...j,
     advert: async () => (await fromPage(j.url, 360, (page) => fromHtml(page)?.description ?? '')) ?? '',
   }));
@@ -505,10 +518,10 @@ async function dynatraceOpenings(): Promise<Opening[]> {
   return found.flatMap((f) => f ?? []);
 }
 
-async function smartOpenings(words: string, country: string): Promise<Opening[]> {
-  const query = new URLSearchParams({ q: words, limit: '50', ...(country && { country: country.toLowerCase() }) });
+async function smartOpenings(words: string, country: string, employers = SMART_EMPLOYERS): Promise<Opening[]> {
+  const query = new URLSearchParams({ ...(words && { q: words }), limit: '50', ...(country && { country: country.toLowerCase() }) });
   const all = await Promise.all(
-    SMART_EMPLOYERS.map(async (employer) => {
+    employers.map(async (employer) => {
       const base = `https://api.smartrecruiters.com/v1/companies/${employer}/postings`;
       const data = await getJson<{ content?: SmartJob[] }>(`${base}?${query}`, 1800);
       return (data?.content ?? []).map((j) => ({
@@ -576,7 +589,7 @@ async function nhsJobs(q: string, words: string): Promise<(Listing & { expiresAt
   });
   const best = jobs
     .filter((j) => /^https:\/\/(?:[\w-]+\.)?jobs\.nhs\.uk\//.test(j.url) && titleRelevance(q, j.title) >= MIN_RELEVANCE)
-    .sort((a, b) => b.relevance - a.relevance || b.postedAt - a.postedAt)
+    .sort((a, b) => b.relevance - a.relevance || datedAt(b) - datedAt(a))
     .slice(0, MAX_FROM_NHS);
   return Promise.all(
     best.map(async (j) => {
@@ -593,6 +606,69 @@ async function nhsJobs(q: string, words: string): Promise<(Listing & { expiresAt
       };
     })
   );
+}
+
+/** Employers whose names are also ordinary words in job titles. */
+const WORD_NAMES = new Set('linear notion elastic canonical remote relativity block toast square stripe gusto continental twitch indeed'.split(' '));
+const plain = (name: string) => name.toLowerCase().replace(/\d+$/, '').replace(/[^a-z0-9]/g, '');
+
+/** Splits "Luxoft", "java developer at Luxoft" or "Luxoft java developer" into an employer and a role. */
+export function namedEmployer(q: string, names: string[]): { employer: string; role: string } | null {
+  const known = new Map(names.map((n) => [plain(n), n]));
+  const find = (text: string) => {
+    const key = plain(text);
+    return key.length < 3 ? undefined : (known.get(key) ?? (key.length > 4 ? names.find((n) => plain(n).startsWith(key)) : undefined));
+  };
+  const all = find(q);
+  if (all) return { employer: all, role: '' };
+  const at = q.match(/^(.+?)\s+at\s+(.+)$/i);
+  const named = at && find(at[2]);
+  if (named) return { employer: named, role: at[1] };
+  const words = q.split(/\s+/);
+  for (const i of [0, words.length - 1]) {
+    const key = plain(words[i]);
+    if (key.length > 5 && known.has(key) && !WORD_NAMES.has(key)) {
+      return { employer: known.get(key)!, role: words.filter((_, n) => n !== i).join(' ') };
+    }
+  }
+  return null;
+}
+
+/**
+ * Each employer's best opening, then each one's second best, so that no single employer fills the list.
+ * Openings with a visa route are scarcer, so an employer may place three of those per turn.
+ */
+export function takeTurns<T>(sorted: T[], employer: (item: T) => string, scarce: (item: T) => boolean = () => false): T[] {
+  const counts = new Map<string, number>();
+  return sorted
+    .map((item) => {
+      const used = counts.get(employer(item)) ?? 0;
+      counts.set(employer(item), used + (scarce(item) ? 1 / 3 : 1));
+      return { item, turn: Math.floor(used + 0.01) };
+    })
+    .sort((a, b) => a.turn - b.turn)
+    .map((x) => x.item);
+}
+
+/** Everything one employer has open, for people who search by company name. */
+async function fromOneEmployer(employer: string, role: string, country: string) {
+  const all =
+    employer === 'luxoft'
+      ? await luxoftOpenings(role)
+      : employer === 'dynatrace'
+        ? await dynatraceOpenings()
+        : SMART_EMPLOYERS.includes(employer)
+          ? await smartOpenings(role, country, [employer])
+          : (await employerOpenings()).filter((j) => j.employer === employer);
+  const seen = new Set<string>();
+  const fits = all
+    .filter((j) => !country || locationCovers(j.location, country))
+    .filter((j) => !role || titleRelevance(role, j.title) >= MIN_RELEVANCE)
+    .sort((a, b) => Number(Boolean(b.remote || b.visaNote)) - Number(Boolean(a.remote || a.visaNote)) || datedAt(b) - datedAt(a))
+    .filter((j) => !seen.has(`${j.title}|${j.location}`.toLowerCase()) && seen.add(`${j.title}|${j.location}`.toLowerCase()))
+    .slice(0, MAX_LIKELY);
+  const read = await Promise.all(fits.map(async (j) => ({ ...j, content: stripHtml(await j.advert()) })));
+  return read.filter((j) => j.content).map((j) => ({ ...j, ...terms(j) }));
 }
 
 /** The openings that fit a search best, with their full adverts. */
@@ -615,7 +691,7 @@ async function fromEmployers(q: string, words: string, country: string) {
         titleFit(q, b.title) - titleFit(q, a.title) ||
         Number(promising(b)) - Number(promising(a)) ||
         Math.abs(levelOf(a.title) - level) - Math.abs(levelOf(b.title) - level) ||
-        b.postedAt - a.postedAt
+        datedAt(b) - datedAt(a)
     )
     .filter((j) => {
       const key = `${j.employer}|${j.title.toLowerCase()}`;
@@ -625,8 +701,9 @@ async function fromEmployers(q: string, words: string, country: string) {
       each.set(j.employer, count + 1);
       return true;
     });
-  const likely = best.filter(promising);
-  const rest = best.filter((j) => !promising(j));
+  const turns = takeTurns(best, (j) => j.employer, (j) => Boolean(j.visaNote) || VISA_BOARDS.has(j.employer));
+  const likely = turns.filter(promising);
+  const rest = turns.filter((j) => !promising(j));
   const read = await Promise.all(
     [...likely.slice(0, MAX_LIKELY), ...rest.slice(0, MAX_UNLIKELY)].map(async (j) => ({ ...j, content: stripHtml(await j.advert()) }))
   );
@@ -684,21 +761,22 @@ export async function searchJobs(req: Request, env: Env): Promise<Response> {
       `https://himalayas.app/jobs/api/search?${new URLSearchParams({ q: words, page: String(page), ...(country && { country }) })}`,
       1800
     );
+  const named = namedEmployer(q, ['luxoft', 'dynatrace', ...EMPLOYERS, ...SMART_EMPLOYERS, ...ASHBY_EMPLOYERS]);
   const [[first, second], jobicy, employers, nhs] = await Promise.all([
     // Himalayas limits how often it can be asked: the second page waits until the first is full,
     // and a refused search is tried once more with the words as typed.
-    himalayas(1).then(async (broadPage) => {
+    named ? [null, null] : himalayas(1).then(async (broadPage) => {
       const page = broadPage ?? (broad === q ? null : await himalayas(1, q));
       return [page, (page?.jobs?.length ?? 0) >= 20 ? await himalayas(2) : null];
     }),
-    getJson<{ jobs?: JobicyJob[] }>(
+    named ? null : getJson<{ jobs?: JobicyJob[] }>(
       `https://jobicy.com/api/v2/remote-jobs?${new URLSearchParams({ count: '50', tag: broad.slice(0, 50) })}`,
       1800
     ),
-    fromEmployers(q, broad, country),
-    country && country !== 'GB' ? [] : nhsJobs(q, broad),
+    named ? fromOneEmployer(named.employer, named.role && broaden(named.role), country) : fromEmployers(q, broad, country),
+    named || (country && country !== 'GB') ? [] : nhsJobs(q, broad),
   ]);
-  if (!first && !jobicy && !employers.length && !nhs.length) {
+  if (!named && !first && !jobicy && !employers.length && !nhs.length) {
     throw new HttpError(502, 'The job boards are not responding right now. Please try again shortly.');
   }
 
@@ -723,7 +801,7 @@ export async function searchJobs(req: Request, env: Env): Promise<Response> {
         visa: j.visa,
         visaNote: j.visaNote,
         postedAt: j.postedAt,
-        relevance: titleFit(q, j.title),
+        relevance: !named ? titleFit(q, j.title) : named.role ? titleFit(named.role, j.title) : 1,
         expiresAt: Infinity,
       })),
     ...[...(first?.jobs ?? []), ...(second?.jobs ?? [])].map((j) => ({
@@ -765,20 +843,20 @@ export async function searchJobs(req: Request, env: Env): Promise<Response> {
   ];
 
   const seen = new Set<string>();
-  const jobs = found
-    .filter((j) => titleRelevance(q, j.title) >= MIN_RELEVANCE && j.expiresAt > now)
+  const sorted = found
+    .filter((j) => (named || titleRelevance(q, j.title) >= MIN_RELEVANCE) && j.expiresAt > now)
     // Only work people can take from where they are, or move for.
     .filter((j) => j.visa || fullyRemote(j.remote, j.description, j.location))
     // An employer's own board only lists open roles, so only the other boards need an age limit.
     .filter((j) => /^(gh|sr|nhs|as|lx|dt)-/.test(j.id) || now - j.postedAt < 60 * DAY)
     .filter((j) => /^https:\/\//i.test(j.url))
-    .sort((a, b) => b.relevance - a.relevance || Number(b.visa === 'stated') - Number(a.visa === 'stated') || b.postedAt - a.postedAt)
+    .sort((a, b) => b.relevance - a.relevance || Number(b.visa === 'stated') - Number(a.visa === 'stated') || datedAt(b) - datedAt(a))
     .filter((j) => {
       // The same role is often listed once per city or board.
-      const key = `${titleWords(j.title).join(' ')}|${j.company.toLowerCase()}`;
+      const key = `${titleWords(j.title).join(' ')}|${j.company.toLowerCase()}${named ? j.location : ''}`;
       return !seen.has(key) && seen.add(key);
-    })
-    .slice(0, 80);
+    });
+  const jobs = takeTurns(sorted, (j) => j.company, (j) => Boolean(j.visa)).slice(0, 80);
   return json({ jobs });
 }
 
