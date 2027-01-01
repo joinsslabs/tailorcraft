@@ -1531,6 +1531,13 @@ export default function App({ user, onSignOut }: AppProps) {
           resume={resume}
           pro={user.pro}
           onUpgrade={() => setShowUpgrade(true)}
+          needsVisa={preps.some((p) => p.sponsorship === 'Yes') || keptJobs.some((j) => j.visa)}
+          rates={details.rates ?? {}}
+          onRates={(rates) => {
+            const next = { ...details, rates };
+            setDetails(next);
+            persist('details', next);
+          }}
           goal={details.weeklyGoal ?? 5}
           onGoal={(weeklyGoal) => {
             const next = { ...details, weeklyGoal };

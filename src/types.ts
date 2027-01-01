@@ -126,6 +126,25 @@ export interface WeakBullet {
   suggestedTemplate: string;
 }
 
+/** What an employer has offered. Anything left out isn't known yet. */
+export interface Offer {
+  currency: string;
+  per: 'year' | 'month' | 'week' | 'day' | 'hour';
+  pay?: number;
+  hours?: number;
+  /** Percent of basic pay, if paid in full. */
+  bonus?: number;
+  signing?: number;
+  pension?: number;
+  holiday?: number;
+  /** Days a week at home, 5 meaning all of them. */
+  remote?: number;
+  visa?: 'paid' | 'part' | 'no' | 'unneeded';
+  /** Dates are YYYY-MM-DD. */
+  start?: string;
+  replyBy?: string;
+}
+
 export interface SavedSession {
   id: string;
   name: string;
@@ -136,6 +155,7 @@ export interface SavedSession {
   /** When it first got this far. Kept after it closes, so progress still counts it. */
   interviewedAt?: number;
   offerAt?: number;
+  offer?: Offer;
   /** An interview or reminder date, as YYYY-MM-DD. */
   nextDate?: string;
   note?: string;
@@ -156,6 +176,8 @@ export interface ApplicantDetails {
   salary: string;
   /** Applications the person aims to send each week. */
   weeklyGoal?: number;
+  /** Exchange rates they typed in to compare offers, such as "EUR>GBP". */
+  rates?: Record<string, number>;
 }
 
 /** One application being prepared with the apply assistant. */

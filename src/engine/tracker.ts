@@ -41,6 +41,11 @@ const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 export function nextStep(s: SavedSession, now: number): { text: string; due: boolean; followUp: boolean } {
   const status = s.status || 'draft';
   if (status === 'closed') return { text: s.offerAt ? 'Got an offer' : s.interviewedAt ? 'Got an interview' : s.appliedAt ? 'Applied' : 'Not sent', due: false, followUp: false };
+  if (status === 'offer' && s.offer?.replyBy && Number.isFinite(dayOf(s.offer.replyBy))) {
+    const left = Math.round((dayOf(s.offer.replyBy) - midnight(now)) / DAY);
+    if (left < 0) return { text: `Your answer was due ${days(-left)} ago`, due: true, followUp: false };
+    return { text: left === 0 ? 'Answer them today' : left === 1 ? 'Answer them by tomorrow' : `${days(left)} left to answer`, due: left <= 3, followUp: false };
+  }
   if (s.nextDate && Number.isFinite(dayOf(s.nextDate))) {
     const left = Math.round((dayOf(s.nextDate) - midnight(now)) / DAY);
     const what = status === 'interviewing' ? 'Interview' : 'Reminder';

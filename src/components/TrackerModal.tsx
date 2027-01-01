@@ -5,6 +5,7 @@ import { byUrgency, followUpMessage, nextStep, STAGES, titleOf } from '../engine
 import type { ApplicationStatus, ResumeData, SavedSession } from '../types';
 import { fitOf } from './JobBits';
 import { Modal } from './Modal';
+import { OffersPanel } from './OffersPanel';
 import { ProgressPanel } from './ProgressPanel';
 
 interface TrackerModalProps {
@@ -18,7 +19,7 @@ interface TrackerModalProps {
   onOpen: (s: SavedSession) => void;
   onPrepare: (s: SavedSession) => void;
   onMove: (id: string, status: ApplicationStatus) => void;
-  onEdit: (id: string, change: Pick<SavedSession, 'note' | 'nextDate'>) => void;
+  onEdit: (id: string, change: Partial<Pick<SavedSession, 'note' | 'nextDate' | 'offer'>>) => void;
   onDelete: (s: SavedSession) => void;
   onNotify: (msg: string) => void;
   /** The resume open in the editor. */
@@ -27,14 +28,18 @@ interface TrackerModalProps {
   onUpgrade: () => void;
   goal: number;
   onGoal: (goal: number) => void;
+  needsVisa: boolean;
+  rates: Record<string, number>;
+  onRates: (rates: Record<string, number>) => void;
 }
 
 export const TrackerModal: React.FC<TrackerModalProps> = ({
   sessions, excludedSkills, current, onClose, onSaveCurrent, onFindJobs, onOpen, onPrepare, onMove, onEdit, onDelete, onNotify,
-  resume, pro, onUpgrade, goal, onGoal,
+  resume, pro, onUpgrade, goal, onGoal, needsVisa, rates, onRates,
 }) => {
   const [now] = useState(() => Date.now());
-  const [view, setView] = useState<'board' | 'progress'>('board');
+  const [view, setView] = useState<'board' | 'progress' | 'offers'>('board');
+  const [offerId, setOfferId] = useState<string | null>(null);
   const [over, setOver] = useState<ApplicationStatus | null>(null);
   const scores = useMemo(
     () => new Map(sessions.map((s) => [s.id, s.jobDescription.trim() ? analyzeResumeAgainstJD(s.resume, s.jobDescription, new Map(), excludedSkills).atsScore : null])),
@@ -75,6 +80,19 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
         {step.followUp && (
           <button type="button" className="track-link" onClick={() => copyFollowUp(s)}>
             Copy a follow-up message
+          </button>
+        )}
+        {s.status === 'offer' && (
+          <button
+            type="button"
+            className="track-link"
+            onClick={() => {
+              if (!pro) return onUpgrade();
+              setOfferId(s.id);
+              setView('offers');
+            }}
+          >
+            Weigh it up and reply
           </button>
         )}
         {(s.status === 'interviewing' || s.status === 'applied') && s.jobDescription.trim() && (
@@ -145,10 +163,26 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
           <button type="button" aria-pressed={view === 'progress'} onClick={() => (pro ? setView('progress') : onUpgrade())}>
             Progress {!pro && <span className="pro-badge-sm">PRO</span>}
           </button>
+          <button type="button" aria-pressed={view === 'offers'} onClick={() => (pro ? setView('offers') : onUpgrade())}>
+            Offers {!pro && <span className="pro-badge-sm">PRO</span>}
+          </button>
         </div>
       )}
 
-      {view === 'progress' && sessions.length > 0 ? (
+      {view === 'offers' && sessions.length > 0 ? (
+        <OffersPanel
+          sessions={sessions}
+          openId={offerId}
+          needsVisa={needsVisa}
+          rates={rates}
+          now={now}
+          onRates={onRates}
+          onOpenId={setOfferId}
+          onOffer={(id, offer) => onEdit(id, { offer })}
+          onBoard={() => setView('board')}
+          onNotify={onNotify}
+        />
+      ) : view === 'progress' && sessions.length > 0 ? (
         <ProgressPanel
           sessions={sessions}
           scores={scores}
