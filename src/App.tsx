@@ -57,6 +57,7 @@ import { TrackerModal } from './components/TrackerModal';
 import { InterviewModal } from './components/InterviewModal';
 import { arrivedSearch, clearArrival } from './lib/alerts';
 import { canonical, type Draft, type SyncData } from './lib/syncMerge';
+import { moveTo } from './engine/tracker';
 import { useSync } from './lib/useSync';
 import { SyncModal } from './components/SyncModal';
 import { emptyPrep, prepKey } from './engine/interviewPrep';
@@ -650,11 +651,7 @@ export default function App({ user, onSignOut }: AppProps) {
   };
 
   const handleUpdateSessionStatus = (id: string, status: ApplicationStatus) => {
-    const next = savedSessions.map((s) =>
-      s.id === id
-        ? { ...s, status, updatedAt: Date.now(), appliedAt: status === 'applied' && !s.appliedAt ? Date.now() : s.appliedAt }
-        : s
-    );
+    const next = savedSessions.map((s) => (s.id === id ? moveTo(s, status, Date.now()) : s));
     setSavedSessions(next);
     persist('sessions', next);
   };
@@ -1525,6 +1522,15 @@ export default function App({ user, onSignOut }: AppProps) {
           onOpen={handleLoadSession}
           onPrepare={(s) => prepare(jobOf(s), normalizeResume(s.resume))}
           onMove={handleUpdateSessionStatus}
+          resume={resume}
+          pro={user.pro}
+          onUpgrade={() => setShowUpgrade(true)}
+          goal={details.weeklyGoal ?? 5}
+          onGoal={(weeklyGoal) => {
+            const next = { ...details, weeklyGoal };
+            setDetails(next);
+            persist('details', next);
+          }}
           onEdit={(id, change) => {
             const next = savedSessions.map((s) => (s.id === id ? { ...s, ...change, editedAt: Date.now() } : s));
             setSavedSessions(next);
@@ -1612,7 +1618,8 @@ export default function App({ user, onSignOut }: AppProps) {
             })
           }
           onFind={setFind}
-          onDetails={(next) => {
+          onDetails={(answers) => {
+            const next = { ...details, ...answers };
             setDetails(next);
             persist('details', next);
           }}
@@ -1642,7 +1649,7 @@ export default function App({ user, onSignOut }: AppProps) {
             }
             setSavedSessions((prev) => {
               const old = prev.find((x) => x.jobUrl === job.url);
-              const entry: SavedSession = {
+              let entry: SavedSession = {
                 ...(old ?? {
                   id: `sess-${crypto.randomUUID()}`,
                   name: `${job.title} — ${job.company}`,
@@ -1657,10 +1664,7 @@ export default function App({ user, onSignOut }: AppProps) {
                 resume: tailored,
                 updatedAt: Date.now(),
               };
-              if (markApplied) {
-                entry.status = 'applied';
-                entry.appliedAt ??= Date.now();
-              }
+              if (markApplied) entry = moveTo(entry, 'applied', Date.now());
               const next = [entry, ...prev.filter((x) => x.id !== entry.id)];
               persist('sessions', next);
               return next;

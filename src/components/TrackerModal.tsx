@@ -2,9 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { Bell, ExternalLink, Trash2, X } from 'lucide-react';
 import { analyzeResumeAgainstJD } from '../engine/analyzer';
 import { byUrgency, followUpMessage, nextStep, STAGES, titleOf } from '../engine/tracker';
-import type { ApplicationStatus, SavedSession } from '../types';
+import type { ApplicationStatus, ResumeData, SavedSession } from '../types';
 import { fitOf } from './JobBits';
 import { Modal } from './Modal';
+import { ProgressPanel } from './ProgressPanel';
 
 interface TrackerModalProps {
   sessions: SavedSession[];
@@ -20,12 +21,20 @@ interface TrackerModalProps {
   onEdit: (id: string, change: Pick<SavedSession, 'note' | 'nextDate'>) => void;
   onDelete: (s: SavedSession) => void;
   onNotify: (msg: string) => void;
+  /** The resume open in the editor. */
+  resume: ResumeData;
+  pro: boolean;
+  onUpgrade: () => void;
+  goal: number;
+  onGoal: (goal: number) => void;
 }
 
 export const TrackerModal: React.FC<TrackerModalProps> = ({
   sessions, excludedSkills, current, onClose, onSaveCurrent, onFindJobs, onOpen, onPrepare, onMove, onEdit, onDelete, onNotify,
+  resume, pro, onUpgrade, goal, onGoal,
 }) => {
   const [now] = useState(() => Date.now());
+  const [view, setView] = useState<'board' | 'progress'>('board');
   const [over, setOver] = useState<ApplicationStatus | null>(null);
   const scores = useMemo(
     () => new Map(sessions.map((s) => [s.id, s.jobDescription.trim() ? analyzeResumeAgainstJD(s.resume, s.jobDescription, new Map(), excludedSkills).atsScore : null])),
@@ -128,6 +137,34 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
         </button>
       </div>
 
+      {sessions.length > 0 && (
+        <div className="finder-tabs" role="group" aria-label="What to show">
+          <button type="button" aria-pressed={view === 'board'} onClick={() => setView('board')}>
+            Board
+          </button>
+          <button type="button" aria-pressed={view === 'progress'} onClick={() => (pro ? setView('progress') : onUpgrade())}>
+            Progress {!pro && <span className="pro-badge-sm">PRO</span>}
+          </button>
+        </div>
+      )}
+
+      {view === 'progress' && sessions.length > 0 ? (
+        <ProgressPanel
+          sessions={sessions}
+          scores={scores}
+          resume={resume}
+          excludedSkills={excludedSkills}
+          goal={goal}
+          now={now}
+          onGoal={onGoal}
+          onOpen={onOpen}
+          onPrepare={onPrepare}
+          onFollowUp={copyFollowUp}
+          onBoard={() => setView('board')}
+          onFindJobs={onFindJobs}
+        />
+      ) : (
+        <>
       {(current || sessions.length > 0) && (
         <div className="compare-verdict">
           <div>
@@ -194,6 +231,8 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
           );
         })}
       </div>
+        </>
+      )}
     </Modal>
   );
 };

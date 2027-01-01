@@ -21,6 +21,7 @@ const PRO = [
   'Everything in Free',
   'Fully remote jobs, and jobs with a visa route, from about 200 employers and three job boards',
   'Every advert scored, with your skills and gaps marked in it',
+  'Progress page: a weekly goal, what to do next, and which applications get interviews',
   'Sync across your phone and computer, locked with a code only you have',
   'Job alerts: new matches for your searches by email, daily or weekly',
   'Save jobs and pick up any application later',

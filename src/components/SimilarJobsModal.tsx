@@ -44,7 +44,7 @@ interface SimilarJobsModalProps {
 const MAX_PREPS = 20;
 const MAX_KEPT = 60;
 
-const STATUS = { draft: 'Started', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer' };
+const STATUS = { draft: 'Started', applied: 'Applied', interviewing: 'Interviewing', offer: 'Offer', closed: 'Closed' };
 
 const listing = ({ id, title, company, location, url, description, source, sourceUrl, salary, remote, visa, visaNote, postedAt, relevance }: JobListing): JobListing => ({
   id, title, company, location, url, description, source, sourceUrl, salary, remote, visa, visaNote, postedAt, relevance,
@@ -230,7 +230,7 @@ export const SimilarJobsModal: React.FC<SimilarJobsModalProps> = ({
           details={{ ...details, authorized: prep.authorized, sponsorship: prep.sponsorship }}
           prep={prep}
           script={script}
-          applied={['applied', 'interviewing', 'offer'].includes(statusOf(active) ?? '')}
+          applied={['applied', 'interviewing', 'offer', 'closed'].includes(statusOf(active) ?? '')}
           onDetails={({ authorized, sponsorship, notice, salary }) => {
             onDetails({ notice, salary, authorized: '', sponsorship: '' });
             onPreps((prev) =>

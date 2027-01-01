@@ -110,7 +110,7 @@ export interface AnalysisResult {
 
 export type TemplateId = 'modern' | 'classic' | 'executive';
 
-export type ApplicationStatus = 'draft' | 'applied' | 'interviewing' | 'offer';
+export type ApplicationStatus = 'draft' | 'applied' | 'interviewing' | 'offer' | 'closed';
 
 export interface MasterBullet {
   id: string;
@@ -133,6 +133,9 @@ export interface SavedSession {
   jobUrl?: string;
   status: ApplicationStatus;
   appliedAt?: number;
+  /** When it first got this far. Kept after it closes, so progress still counts it. */
+  interviewedAt?: number;
+  offerAt?: number;
   /** An interview or reminder date, as YYYY-MM-DD. */
   nextDate?: string;
   note?: string;
@@ -151,6 +154,8 @@ export interface ApplicantDetails {
   sponsorship: '' | 'Yes' | 'No';
   notice: string;
   salary: string;
+  /** Applications the person aims to send each week. */
+  weeklyGoal?: number;
 }
 
 /** One application being prepared with the apply assistant. */

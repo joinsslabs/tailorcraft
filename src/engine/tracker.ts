@@ -5,7 +5,29 @@ export const STAGES: { id: ApplicationStatus; name: string; empty: string }[] = 
   { id: 'applied', name: 'Applied', empty: 'Sent, waiting to hear back' },
   { id: 'interviewing', name: 'Interviewing', empty: 'Interviews booked or done' },
   { id: 'offer', name: 'Offer', empty: 'The good news goes here' },
+  { id: 'closed', name: 'Closed', empty: 'Move a job here when they say no, go quiet, or you change your mind' },
 ];
+
+/** Whether it was ever sent. A draft closed without applying wasn't. */
+export const wasSent = (s: SavedSession) => (s.status === 'closed' ? Boolean(s.appliedAt) : Boolean(s.status) && s.status !== 'draft');
+
+/** Moves an application and remembers how far it got. Moving it back forgets, because that means it was a mistake. */
+export function moveTo(s: SavedSession, status: ApplicationStatus, now: number): SavedSession {
+  const next = { ...s, status, updatedAt: now };
+  if (status === 'closed') {
+    // Applications saved before these dates were kept still get credit for where they were.
+    if (wasSent(s)) next.appliedAt ??= s.updatedAt;
+    if (s.status === 'interviewing' || s.status === 'offer') next.interviewedAt ??= s.updatedAt;
+    if (s.status === 'offer') next.offerAt ??= s.updatedAt;
+    return next;
+  }
+  if (status === 'draft') return { ...next, appliedAt: undefined, interviewedAt: undefined, offerAt: undefined };
+  next.appliedAt ??= now;
+  if (status === 'applied') return { ...next, interviewedAt: undefined, offerAt: undefined };
+  next.interviewedAt ??= now;
+  next.offerAt = status === 'offer' ? (next.offerAt ?? now) : undefined;
+  return next;
+}
 
 const DAY = 86_400_000;
 const FOLLOW_UP_DAYS = 7;
@@ -18,6 +40,7 @@ const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 /** What to do next about an application, and whether it needs doing now. */
 export function nextStep(s: SavedSession, now: number): { text: string; due: boolean; followUp: boolean } {
   const status = s.status || 'draft';
+  if (status === 'closed') return { text: s.offerAt ? 'Got an offer' : s.interviewedAt ? 'Got an interview' : s.appliedAt ? 'Applied' : 'Not sent', due: false, followUp: false };
   if (s.nextDate && Number.isFinite(dayOf(s.nextDate))) {
     const left = Math.round((dayOf(s.nextDate) - midnight(now)) / DAY);
     const what = status === 'interviewing' ? 'Interview' : 'Reminder';
