@@ -12,6 +12,7 @@ import { getAlerts, saveAlerts, sendSample, stopAlerts } from './alerts';
 import { auditError } from './audit';
 import { currentUser, publicUser, requestCode, signOut, verifyCode } from './auth';
 import { checkout, confirm, manage, planInfo, webhook } from './billing';
+import { inviteFriend } from './friends';
 import { HttpError, json, type Env } from './http';
 import { autofillScript, fetchJob, searchJobs } from './jobs';
 import { themedPage } from './page';
@@ -45,6 +46,7 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/clean-up': cleanUp,
   'POST /api/admin/invite': inviteAdmin,
   'POST /api/admin/remove': removeAdmin,
+  'POST /api/friends/invite': inviteFriend,
   'GET /api/fetch-job': fetchJob,
   'GET /api/search-jobs': searchJobs,
   'GET /api/autofill-script': autofillScript,

@@ -3037,3 +3037,16 @@ dialog.modal-card.career { max-width: 1080px; }
 .track-calendar ul { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 20px; }
 .track-cal p { margin: 4px 0 8px; }
 .track-cal a, .track-cal .track-link { display: flex; color: inherit; text-underline-offset: 3px; width: fit-content; align-items: center; gap: 4px; padding: 6px 0 2px; font-weight: 600; }
+
+/* Invite a friend */
+.invite { max-width: 540px; }
+.invite p { margin: 0 0 14px; font-size: 15.5px; line-height: 1.5; }
+.invite label { display: grid; gap: 6px; margin: 0 0 14px; font-size: 15px; font-weight: 600; }
+.invite .textarea-base, .invite .input-base { width: 100%; min-width: 0; font-size: 15.5px; line-height: 1.5; }
+.invite-link { display: flex; gap: 8px; }
+.invite .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+.invite-send { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 18px; }
+.invite-send .btn { flex: 1 1 130px; }
+.invite p.invite-count { padding: 12px 14px; border-radius: 12px; background: var(--tint); }
+.invite p.invite-small { margin: 0; font-size: 14px; color: #4d556b; }
+.hero-copy .hero-invited { width: fit-content; margin: 0 0 14px; padding: 7px 13px; border-radius: 10px; background: var(--accent); color: var(--on-accent); font-size: 15px; font-weight: 600; line-height: 1.35; }

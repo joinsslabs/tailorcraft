@@ -1,5 +1,6 @@
-// First, so a job sent by the bookmark is read before signing in changes the address.
+// First, so a job sent by the bookmark and a friend's link are read before signing in changes the address.
 import './lib/incoming';
+import './lib/invited';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';

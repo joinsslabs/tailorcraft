@@ -402,3 +402,29 @@ test('NHS adverts lose their repeats and legal notices', () => {
     `Job summary\n\n${part}\n\nEssential`
   );
 });
+
+test('a friend’s link counts each new account once and never says who', async () => {
+  const invite = async (Cookie: string) => (await (await post('/api/friends/invite', {}, { Cookie })).json()) as { code: string; joined: number };
+  const join = async (email: string, via: unknown) => post('/api/auth/verify', { ...(await requestCode(email)), via });
+  expect((await post('/api/friends/invite', {})).status).toBe(401);
+  const host = await signIn('host@friends.test');
+  const [first, second] = await Promise.all([invite(host), invite(host)]);
+  expect(first.code).toMatch(/^[a-z2-9]{10}$/);
+  expect(second).toEqual(first);
+  expect((await invite(await signIn('other@friends.test'))).code).not.toBe(first.code);
+
+  expect((await join('one@friends.test', first.code)).status).toBe(200);
+  const waiting = [await requestCode('two@friends.test'), await requestCode('three@friends.test')];
+  await Promise.all(waiting.map((w) => post('/api/auth/verify', { ...w, via: first.code })));
+  await join('one@friends.test', first.code);
+  await join('host@friends.test', first.code);
+  expect(await invite(host)).toEqual({ code: first.code, joined: 3 });
+
+  // A broken or made-up code never stops anyone joining.
+  for (const [i, bad] of ['zzzzzzzzzz', '../users/x', { a: 1 }, null, 'x'.repeat(5000)].entries()) {
+    expect((await join(`bad${i}@friends.test`, bad)).status).toBe(200);
+  }
+  expect(await invite(host)).toMatchObject({ joined: 3 });
+  expect(Object.keys((await env.db.doc(`friendInvites/${first.code}`).get()).data()!).sort()).toEqual(['joined', 'user_id']);
+  expect(await me(await signIn('one@friends.test'))).toMatchObject({ pro: false });
+});

@@ -8,6 +8,7 @@ import { MatchDemo } from '../components/MatchDemo';
 import { Questions } from '../components/Questions';
 import { Logo } from '../components/Logo';
 import { fetchPlan, formatPlan, type Plan, type User } from '../lib/account';
+import { invitedBy } from '../lib/invited';
 
 const FREE = [
   'Match score and missing keywords for any job',
@@ -61,6 +62,7 @@ export function Landing({ user }: { user: User | null }) {
         <section className="hero">
           <Skyline />
           <div className="hero-copy">
+            {!user && invitedBy() && <p className="hero-invited">A friend sent you this. It’s free to start.</p>}
             <h1>There’s a desk waiting for you.</h1>
             <p>
               Paste a job description. TailorCraftedCV shows how well your resume matches and suggests

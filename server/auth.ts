@@ -2,6 +2,7 @@ import type { Firestore } from 'firebase-admin/firestore';
 import { audit, purgeAudit } from './audit';
 import { deleteUpTo, type UserDoc } from './db';
 import { sendEmail } from './email';
+import { countFriend } from './friends';
 import { HttpError, clientIp, json, rateLimit, readJson, safeEqual, sha256, type Env } from './http';
 
 const CODE_TTL = 10 * 60_000;
@@ -184,6 +185,8 @@ export async function verifyCode(req: Request, env: Env): Promise<Response> {
     tx.create(userRef, fresh);
     return true;
   });
+  // Only a new account counts, so signing in again can't add to anyone's total.
+  const invited = created && (await countFriend(env, body.via));
   const user = await readUser(env.db, userId);
   if (!user) throw new HttpError(500, 'Could not create your account.');
 
@@ -196,7 +199,7 @@ export async function verifyCode(req: Request, env: Env): Promise<Response> {
     kind: 'signin',
     actor: user.email,
     req,
-    detail: created ? 'Created an account and signed in' : 'Signed in',
+    detail: invited ? 'Joined from a friend’s link and signed in' : created ? 'Created an account and signed in' : 'Signed in',
   });
   return json({ user: publicUser(env, user) }, 200, {
     'Set-Cookie': cookie(req, token, SESSION_TTL / 1000),

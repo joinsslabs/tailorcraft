@@ -3,6 +3,7 @@ import { Skyline } from '../components/CityArt';
 import { Logo } from '../components/Logo';
 import type { User } from '../lib/account';
 import { api, ApiError } from '../lib/api';
+import { clearInvited, invitedBy } from '../lib/invited';
 import { navigate } from '../lib/router';
 
 export function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
@@ -21,7 +22,8 @@ export function SignIn({ onSignedIn }: { onSignedIn: (user: User) => void }) {
         const res = await api<{ challenge: string }>('/api/auth/request', { email });
         setChallenge(res.challenge);
       } else {
-        const { user } = await api<{ user: User }>('/api/auth/verify', { challenge, code });
+        const { user } = await api<{ user: User }>('/api/auth/verify', { challenge, code, via: invitedBy() ?? undefined });
+        clearInvited();
         onSignedIn(user);
       }
     } catch (err) {

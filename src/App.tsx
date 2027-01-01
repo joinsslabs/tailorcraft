@@ -78,6 +78,7 @@ import { countryOf, type DiscoveredJob, type JobListing } from './engine/jobFind
 import { alreadySaved, saveJobBookmarklet, type IncomingJob } from './engine/saveJob';
 import { arrivedJob, clearArrivedJob } from './lib/incoming';
 import { SaveJobModal } from './components/SaveJobModal';
+import { InviteModal } from './components/InviteModal';
 import { CareerModal } from './components/CareerModal';
 
 // Keys used before accounts existed, when the app was called TailorCraft.
@@ -173,6 +174,7 @@ export default function App({ user, onSignOut }: AppProps) {
   const [showCompareModal, setShowCompareModal] = useState<boolean>(false);
   const [showSimilarModal, setShowSimilarModal] = useState<boolean>(() => user.pro && arrivedSearch() !== null);
   const [showLinkedInModal, setShowLinkedInModal] = useState<boolean>(false);
+  const [showInvite, setShowInvite] = useState(false);
   const [showCareer, setShowCareer] = useState(false);
   const [showUpgrade, setShowUpgrade] = useState<boolean>(false);
   const [statusFilter, setStatusFilter] = useState<'pending' | 'all' | 'accepted' | 'rejected'>(
@@ -1102,6 +1104,7 @@ export default function App({ user, onSignOut }: AppProps) {
               setGuide((g) => ({ done: g?.done ?? [], hidden: false }));
               setGuideAt(1);
             }}
+            onInvite={() => setShowInvite(true)}
             onSignOut={onSignOut}
             onNotify={showToast}
           />
@@ -1872,6 +1875,8 @@ export default function App({ user, onSignOut }: AppProps) {
           }}
         />
       )}
+
+      {showInvite && <InviteModal onClose={() => setShowInvite(false)} onNotify={showToast} />}
 
       {showCareer && user.pro && (
         <CareerModal

@@ -4,6 +4,7 @@ import type { Firestore } from 'firebase-admin/firestore';
  * Firestore collections. Browsers can't reach any of them (firestore.rules); only this server can.
  *   users/{sha256(email)}   admins/{email}          settings/site
  *   loginCodes/{id}         sessions/{token hash}   rateLimits/{sha256(key)}   auditLog/{auto}
+ *   friendInvites/{code}, whose link it is and how many joined, never who
  *   alerts/{user id}        sync/{user id}, locked with a code only the person has
  */
 
@@ -14,6 +15,8 @@ export interface UserDoc {
   subscription_status: string | null;
   subscription_code: string | null;
   customer_code: string | null;
+  /** Their link for inviting friends, once they've asked for one. */
+  invite_code?: string;
 }
 
 /** Deletes documents whose `field` is at or before `limit`, in batches Firestore accepts. */
