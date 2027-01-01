@@ -27,6 +27,7 @@ const PRO = [
   'Save jobs and pick up any application later',
   'Apply assistant that tailors your resume, letter and answers',
   'Auto-fill button for application forms',
+  'Mock interviews that ask out loud, follow up on your answers and show what to fix',
   'Interview prep: likely questions from the advert, answers from your resume, timed practice',
 ];
 

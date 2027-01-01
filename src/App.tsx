@@ -606,6 +606,12 @@ export default function App({ user, onSignOut }: AppProps) {
     showToast(found ? `Loaded the ${found.label} sample` : 'Started a blank resume');
   };
 
+  /** Keeps what was typed, so the key is still there next time. */
+  const closeAI = () => {
+    persist('ai', aiSettings);
+    setShowAIModal(false);
+  };
+
   const handleRunAITailor = async () => {
     setAiLoading(true);
     setAiError(null);
@@ -1401,7 +1407,7 @@ export default function App({ user, onSignOut }: AppProps) {
 
       {/* AI Settings Modal */}
       {showAIModal && (
-        <Modal label="AI rewrite settings" onClose={() => setShowAIModal(false)}>
+        <Modal label="AI rewrite settings" onClose={closeAI}>
             <div className="modal-header">
               <div className="modal-title-wrap">
                 <Sparkles size={18} />
@@ -1411,7 +1417,7 @@ export default function App({ user, onSignOut }: AppProps) {
                 type="button"
                 className="btn-icon-close"
                 aria-label="Close"
-                onClick={() => setShowAIModal(false)}
+                onClick={closeAI}
               >
                 <X size={16} />
               </button>
@@ -1485,7 +1491,7 @@ export default function App({ user, onSignOut }: AppProps) {
                 <button
                   type="button"
                   className="btn-secondary-sm"
-                  onClick={() => setShowAIModal(false)}
+                  onClick={closeAI}
                 >
                   Cancel
                 </button>
@@ -1584,6 +1590,7 @@ export default function App({ user, onSignOut }: AppProps) {
               return next;
             })
           }
+          onConnectAI={() => setShowAIModal(true)}
           onClose={() => setInterview(null)}
           onNotify={showToast}
         />

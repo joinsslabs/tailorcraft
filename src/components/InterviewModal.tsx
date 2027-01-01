@@ -5,6 +5,7 @@ import { checkAnswer, GROUPS, likelyQuestions, prepNotes, questionsToAsk, type P
 import type { JobListing } from '../engine/jobFinder';
 import { resumeToPlainText } from '../engine/resumeParser';
 import type { AISettings, ApplicantDetails, InterviewPrep, ResumeData } from '../types';
+import { MockInterview } from './MockInterview';
 import { Modal } from './Modal';
 import { Recorder } from './Recorder';
 
@@ -16,6 +17,7 @@ interface InterviewModalProps {
   aiSettings: AISettings;
   prep: InterviewPrep;
   onPrep: (update: (prev: InterviewPrep) => InterviewPrep) => void;
+  onConnectAI: () => void;
   onClose: () => void;
   onNotify: (msg: string) => void;
 }
@@ -42,7 +44,7 @@ function Timer() {
   );
 }
 
-export const InterviewModal: React.FC<InterviewModalProps> = ({ job, resume, excludedSkills, details, aiSettings, prep, onPrep, onClose, onNotify }) => {
+export const InterviewModal: React.FC<InterviewModalProps> = ({ job, resume, excludedSkills, details, aiSettings, prep, onPrep, onConnectAI, onClose, onNotify }) => {
   const questions = useMemo<PrepQuestion[]>(
     () => [
       ...likelyQuestions(job, resume, excludedSkills, details),
@@ -53,6 +55,7 @@ export const InterviewModal: React.FC<InterviewModalProps> = ({ job, resume, exc
   const [openId, setOpenId] = useState<string | null>(null);
   const [adding, setAdding] = useState('');
   const [round, setRound] = useState<{ ids: string[]; at: number } | null>(null);
+  const [mock, setMock] = useState(false);
   const [shown, setShown] = useState(false);
   const [drafting, setDrafting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -128,7 +131,19 @@ export const InterviewModal: React.FC<InterviewModalProps> = ({ job, resume, exc
         </div>
       )}
 
-      {round ? (
+      {mock ? (
+        <MockInterview
+          job={job}
+          resume={resume}
+          questions={questions}
+          prep={prep}
+          aiSettings={aiSettings}
+          onPrep={onPrep}
+          onConnectAI={onConnectAI}
+          onLeave={() => setMock(false)}
+          onNotify={onNotify}
+        />
+      ) : round ? (
         <div className="prep-stage">
           <button type="button" className="link-button" onClick={() => setRound(null)}>
             <ArrowLeft size={15} /> All questions
@@ -191,7 +206,17 @@ export const InterviewModal: React.FC<InterviewModalProps> = ({ job, resume, exc
               </div>
             </div>
             <div className="track-adds">
-              <button type="button" className="btn btn-accent" onClick={begin}>
+              <button
+                type="button"
+                className="btn btn-accent"
+                onClick={() => {
+                  setError(null);
+                  setMock(true);
+                }}
+              >
+                Mock interview
+              </button>
+              <button type="button" className="btn track-ghost" onClick={begin}>
                 Start practice
               </button>
               <button type="button" className="btn track-ghost" onClick={copyNotes}>

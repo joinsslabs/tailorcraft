@@ -28,7 +28,7 @@ export function UpgradeModal({ onClose }: { onClose: () => void }) {
           'Get help tailoring your resume, letter and answers for each job',
           'See which applications get interviews, and what to do next',
           'Carry on from any device with private, locked sync',
-          'Practise the interview with questions from the advert and answers from your resume',
+          'Take a spoken mock interview for each job, with follow-ups and feedback',
           'Fill in most of an application form with one click, then submit it yourself',
         ].map((f) => (
           <li key={f}>

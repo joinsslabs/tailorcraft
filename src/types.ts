@@ -178,6 +178,8 @@ export interface InterviewPrep {
   /** Questions the person says they can answer. */
   ready: string[];
   custom: string[];
+  /** How recent mock interviews went, newest first. The answers themselves aren't kept. */
+  mocks?: { at: number; asked: number; strong: number }[];
   updatedAt: number;
 }
 
