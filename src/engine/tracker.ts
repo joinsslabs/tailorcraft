@@ -14,6 +14,11 @@ export const wasSent = (s: SavedSession) => (s.status === 'closed' ? Boolean(s.a
 /** Moves an application and remembers how far it got. Moving it back forgets, because that means it was a mistake. */
 export function moveTo(s: SavedSession, status: ApplicationStatus, now: number): SavedSession {
   const next = { ...s, status, updatedAt: now };
+  // A reminder isn't an interview date, and an interview that led to an offer is over.
+  if (s.status !== status && (status === 'interviewing' || (status === 'offer' && s.status === 'interviewing'))) {
+    next.nextDate = undefined;
+    next.nextTime = undefined;
+  }
   if (status === 'closed') {
     // Applications saved before these dates were kept still get credit for where they were.
     if (wasSent(s)) next.appliedAt ??= s.updatedAt;
@@ -30,11 +35,17 @@ export function moveTo(s: SavedSession, status: ApplicationStatus, now: number):
 }
 
 const DAY = 86_400_000;
-const FOLLOW_UP_DAYS = 7;
+export const FOLLOW_UP_DAYS = 7;
 
 const midnight = (at: number) => new Date(at).setHours(0, 0, 0, 0);
 /** A date input's value as a moment in the person's own time zone. */
-const dayOf = (date: string) => new Date(`${date}T00:00`).getTime();
+export const dayOf = (date: string) => new Date(`${date}T00:00`).getTime();
+/** When an interview starts, or null when only the day is known. */
+export function timeOf(s: SavedSession): number | null {
+  if (!s.nextDate || !/^\d\d:\d\d$/.test(s.nextTime ?? '')) return null;
+  const at = new Date(`${s.nextDate}T${s.nextTime}`).getTime();
+  return Number.isFinite(at) ? at : null;
+}
 const days = (n: number) => (n === 1 ? '1 day' : `${n} days`);
 
 /** What to do next about an application, and whether it needs doing now. */
@@ -49,7 +60,9 @@ export function nextStep(s: SavedSession, now: number): { text: string; due: boo
   if (s.nextDate && Number.isFinite(dayOf(s.nextDate))) {
     const left = Math.round((dayOf(s.nextDate) - midnight(now)) / DAY);
     const what = status === 'interviewing' ? 'Interview' : 'Reminder';
-    if (left >= 0) return { text: left === 0 ? `${what} today` : left === 1 ? `${what} tomorrow` : `${what} in ${days(left)}`, due: left <= 1, followUp: false };
+    const time = status === 'interviewing' ? timeOf(s) : null;
+    const at = time === null ? '' : ` at ${new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+    if (left >= 0) return { text: left === 0 ? `${what} today${at}` : left === 1 ? `${what} tomorrow${at}` : `${what} in ${days(left)}`, due: left <= 1, followUp: false };
     if (status === 'interviewing') return { text: 'Interview done. Send a thank-you note', due: left >= -3, followUp: false };
     return { text: `${what} was ${days(-left)} ago`, due: true, followUp: false };
   }

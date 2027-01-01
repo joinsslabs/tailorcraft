@@ -16,6 +16,7 @@ const FREE = [
   'LinkedIn headline and About rewrite',
   'PDF, Word, Markdown and plain text export',
   'Application tracker, with a button that saves jobs from other websites',
+  'Interviews, follow-ups and deadlines sent to your own calendar',
 ];
 const PRO = [
   'Everything in Free',

@@ -158,6 +158,8 @@ export interface SavedSession {
   offer?: Offer;
   /** An interview or reminder date, as YYYY-MM-DD. */
   nextDate?: string;
+  /** When the interview starts, as HH:MM in the person's own time zone. */
+  nextTime?: string;
   note?: string;
   updatedAt: number;
   /** When the note or date last changed, which doesn't move the card. */

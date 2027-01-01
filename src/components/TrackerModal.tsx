@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
-import { Bell, ExternalLink, Trash2, X } from 'lucide-react';
+import { Bell, CalendarPlus, ExternalLink, Trash2, X } from 'lucide-react';
 import { analyzeResumeAgainstJD } from '../engine/analyzer';
+import { calendarFile, eventsFor, googleLink, type CalendarEvent } from '../engine/calendar';
+import { saveBlob } from '../engine/docxExporter';
 import { byUrgency, followUpMessage, nextStep, STAGES, titleOf } from '../engine/tracker';
 import type { ApplicationStatus, ResumeData, SavedSession } from '../types';
 import { fitOf } from './JobBits';
@@ -20,7 +22,7 @@ interface TrackerModalProps {
   onOpen: (s: SavedSession) => void;
   onPrepare: (s: SavedSession) => void;
   onMove: (id: string, status: ApplicationStatus) => void;
-  onEdit: (id: string, change: Partial<Pick<SavedSession, 'note' | 'nextDate' | 'offer'>>) => void;
+  onEdit: (id: string, change: Partial<Pick<SavedSession, 'note' | 'nextDate' | 'nextTime' | 'offer'>>) => void;
   onDelete: (s: SavedSession) => void;
   onNotify: (msg: string) => void;
   /** The resume open in the editor. */
@@ -49,6 +51,13 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
   );
   const due = sessions.filter((s) => nextStep(s, now).due).length;
 
+  const coming = sessions.flatMap((s) => eventsFor(s, now));
+
+  const toCalendar = (events: CalendarEvent[]) => {
+    saveBlob(new Blob([calendarFile(events, Date.now())], { type: 'text/calendar;charset=utf-8' }), 'tailorcraftedcv-dates.ics');
+    onNotify(`Open the file to add ${events.length === 1 ? 'the date' : 'the dates'} to your calendar.`);
+  };
+
   const copyFollowUp = async (s: SavedSession) => {
     try {
       await navigator.clipboard.writeText(followUpMessage(s));
@@ -62,6 +71,7 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
     const { title, company } = titleOf(s);
     const step = nextStep(s, now);
     const score = scores.get(s.id) ?? null;
+    const events = eventsFor(s, now);
     return (
       <li key={s.id} className="track-card" draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', s.id)}>
         <div className="track-top">
@@ -102,6 +112,22 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
             Prepare for the interview
           </button>
         )}
+        {events.length > 0 && (
+          <details className="track-cal">
+            <summary>Add to calendar</summary>
+            {events.map((e) => (
+              <p key={e.uid}>
+                <b>{e.title.split(':')[0]}</b>, {e.start.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+                <a href={googleLink(e)} target="_blank" rel="noopener noreferrer">
+                  Google <ExternalLink size={13} />
+                </a>
+                <button type="button" className="track-link" onClick={() => toCalendar([e])}>
+                  Apple, Outlook or other
+                </button>
+              </p>
+            ))}
+          </details>
+        )}
         <div className="track-actions">
           <button type="button" className="btn btn-primary" onClick={() => onOpen(s)}>
             Open
@@ -118,8 +144,14 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
           <summary>{s.note || s.nextDate ? 'Notes and date' : 'Add notes or a date'}</summary>
           <label>
             {s.status === 'interviewing' ? 'Interview date' : 'Remind me on'}
-            <input type="date" className="input-base" value={s.nextDate ?? ''} onChange={(e) => onEdit(s.id, { note: s.note, nextDate: e.target.value || undefined })} />
+            <input type="date" className="input-base" value={s.nextDate ?? ''} onChange={(e) => onEdit(s.id, { nextDate: e.target.value || undefined })} />
           </label>
+          {s.status === 'interviewing' && s.nextDate && (
+            <label>
+              Start time, in your time zone
+              <input type="time" className="input-base" value={s.nextTime ?? ''} onChange={(e) => onEdit(s.id, { nextTime: e.target.value || undefined })} />
+            </label>
+          )}
           <label>
             Notes
             <textarea
@@ -130,7 +162,7 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
               // A note changed on another device replaces what's shown, so leaving the box can't undo it.
               key={s.note}
               defaultValue={s.note ?? ''}
-              onBlur={(e) => e.target.value !== (s.note ?? '') && onEdit(s.id, { nextDate: s.nextDate, note: e.target.value || undefined })}
+              onBlur={(e) => e.target.value !== (s.note ?? '') && onEdit(s.id, { note: e.target.value || undefined })}
             />
           </label>
           <div className="track-foot">
@@ -236,6 +268,27 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
           <button type="button" className="btn btn-primary" onClick={onFindJobs}>
             Find jobs
           </button>
+        </div>
+      )}
+
+      {coming.length > 0 && (
+        <div className="track-calendar">
+          <div>
+            <strong>{coming.length === 1 ? '1 date coming up' : `${coming.length} dates coming up`}</strong>
+            <p>Interviews, follow-ups and deadlines, with reminders. Use a calendar your employer can’t see.</p>
+          </div>
+          <button type="button" className="btn btn-primary" onClick={() => toCalendar(coming)}>
+            <CalendarPlus size={16} /> {coming.length === 1 ? 'Add it to my calendar' : 'Add all to my calendar'}
+          </button>
+          <details>
+            <summary>How to add the file, and what happens when a date changes</summary>
+            <ul>
+              <li>iPhone, Mac and Outlook: open the file and confirm.</li>
+              <li>Google Calendar: on a computer, open Settings, then Import &amp; export. Or use the Google link on each job.</li>
+              <li>Your calendar doesn’t follow later changes here. If a date moves, add it again and delete the old one if both show.</li>
+              <li>Google uses your usual reminder settings instead of ours.</li>
+            </ul>
+          </details>
         </div>
       )}
 

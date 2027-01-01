@@ -3025,3 +3025,15 @@ dialog.modal-card.career { max-width: 1080px; }
 .career .progress-card > .btn { display: inline-flex; align-items: center; gap: 7px; }
 .career .progress-card > .textarea-base { margin: 4px 0 12px; }
 @media (max-width: 760px) { .career-top { grid-template-columns: minmax(0, 1fr); } .career .progress-goal { flex-wrap: wrap; } }
+
+/* Calendar reminders */
+.track-calendar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 0 12px; padding: 14px 18px; border-radius: 14px; background: var(--tint); font-size: 15px; line-height: 1.5; }
+.track-calendar > div { flex: 1 1 260px; min-width: 0; }
+.track-calendar strong { font: 700 1.05rem/1.3 var(--display); }
+.track-calendar p { margin: 2px 0 0; }
+.track-calendar .btn { display: inline-flex; align-items: center; gap: 7px; }
+.track-calendar details { flex: 1 1 100%; }
+.track-calendar summary, .track-cal summary { cursor: pointer; }
+.track-calendar ul { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 20px; }
+.track-cal p { margin: 4px 0 8px; }
+.track-cal a, .track-cal .track-link { display: flex; color: inherit; text-underline-offset: 3px; width: fit-content; align-items: center; gap: 4px; padding: 6px 0 2px; font-weight: 600; }
