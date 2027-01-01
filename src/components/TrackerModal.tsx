@@ -98,6 +98,8 @@ export const TrackerModal: React.FC<TrackerModalProps> = ({
               rows={3}
               maxLength={2000}
               placeholder="Who you spoke to, pay, questions to ask"
+              // A note changed on another device replaces what's shown, so leaving the box can't undo it.
+              key={s.note}
               defaultValue={s.note ?? ''}
               onBlur={(e) => e.target.value !== (s.note ?? '') && onEdit(s.id, { nextDate: s.nextDate, note: e.target.value || undefined })}
             />

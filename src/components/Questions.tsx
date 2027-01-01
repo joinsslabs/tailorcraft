@@ -10,8 +10,8 @@ const Art = ({ children }: { children: ReactNode }) => (
 const QUESTIONS: { q: string; lead: string; more: string; art: ReactNode }[] = [
   {
     q: 'Where does my resume go?',
-    lead: 'It stays in your browser.',
-    more: 'Our server keeps your email address, your sign-in, your subscription status and any job alerts you set up. If you switch on the optional AI rewrite, your resume text goes to the AI provider you choose, using your own key.',
+    lead: 'It stays in your browser, unless you turn on sync.',
+    more: 'With Pro you can sync your devices. Your work is then locked on your device first, with a code only you have, so our server holds a copy we can’t read. Our server keeps your email address, your sign-in, your subscription status and any job alerts you set up. If you switch on the optional AI rewrite, your resume text goes to the AI provider you choose, using your own key.',
     art: (
       <Art>
         <rect x="5" y="9" width="186" height="116" rx="14" />

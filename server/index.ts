@@ -16,6 +16,7 @@ import { HttpError, json, type Env } from './http';
 import { autofillScript, fetchJob, searchJobs } from './jobs';
 import { themedPage } from './page';
 import { readSettings } from './settings';
+import { deleteSync, getSync, saveSync } from './sync';
 
 type Handler = (req: Request, env: Env) => Promise<Response>;
 
@@ -47,6 +48,9 @@ const routes: Record<string, Handler> = {
   'GET /api/fetch-job': fetchJob,
   'GET /api/search-jobs': searchJobs,
   'GET /api/autofill-script': autofillScript,
+  'GET /api/sync': getSync,
+  'POST /api/sync': saveSync,
+  'POST /api/sync/delete': deleteSync,
   'GET /api/alerts': getAlerts,
   'POST /api/alerts': saveAlerts,
   'POST /api/alerts/sample': sendSample,

@@ -137,6 +137,8 @@ export interface SavedSession {
   nextDate?: string;
   note?: string;
   updatedAt: number;
+  /** When the note or date last changed, which doesn't move the card. */
+  editedAt?: number;
   jobDescription: string;
   resume: ResumeData;
   template: TemplateId;

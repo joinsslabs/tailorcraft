@@ -4,7 +4,7 @@ import type { Firestore } from 'firebase-admin/firestore';
  * Firestore collections. Browsers can't reach any of them (firestore.rules); only this server can.
  *   users/{sha256(email)}   admins/{email}          settings/site
  *   loginCodes/{id}         sessions/{token hash}   rateLimits/{sha256(key)}   auditLog/{auto}
- *   alerts/{user id}
+ *   alerts/{user id}        sync/{user id}, locked with a code only the person has
  */
 
 export interface UserDoc {

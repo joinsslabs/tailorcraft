@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
   CheckCheck,
@@ -56,6 +56,9 @@ import { SimilarJobsModal, type FindState } from './components/SimilarJobsModal'
 import { TrackerModal } from './components/TrackerModal';
 import { InterviewModal } from './components/InterviewModal';
 import { arrivedSearch, clearArrival } from './lib/alerts';
+import { canonical, type Draft, type SyncData } from './lib/syncMerge';
+import { useSync } from './lib/useSync';
+import { SyncModal } from './components/SyncModal';
 import { emptyPrep, prepKey } from './engine/interviewPrep';
 import { CompareModal } from './components/CompareModal';
 import { fromAdvert, type Candidate } from './engine/compareJobs';
@@ -86,13 +89,6 @@ const BLANK_RESUME = normalizeResume({
   skills: [{ id: 'sk-1', category: 'Core Skills', items: [] }],
 });
 
-interface Draft {
-  jobUrl: string;
-  jobDescription: string;
-  resume: ResumeData;
-  template: TemplateId;
-  accentColor: string;
-}
 
 /** Applies one suggestion in place and returns the ids to highlight. */
 function applySuggestion(resume: ResumeData, sug: TailorSuggestion, text: string): string[] {
@@ -252,6 +248,104 @@ export default function App({ user, onSignOut }: AppProps) {
     [store, showToast]
   );
 
+  /** Suggestions belong to one resume and job, so a new one of either starts a clean queue. */
+  const resetQueue = useCallback(() => {
+    setStatusMap(new Map());
+    setResolvedSuggestions([]);
+    setAiSuggestions([]);
+    setHistory([]);
+  }, []);
+
+  const [showSync, setShowSync] = useState(false);
+  const draftNow = useRef<Draft>(draft);
+  useLayoutEffect(() => {
+    draftNow.current = { jobUrl, jobDescription, resume, template, accentColor };
+  }, [jobUrl, jobDescription, resume, template, accentColor]);
+
+  const collectWork = (joining: boolean): SyncData => {
+    const now = draftNow.current;
+    const same = (a: unknown, b: unknown) => canonical(a) === canonical(b);
+    const untouched =
+      (same(now.resume, BLANK_RESUME) || SAMPLE_PRESETS.some((p) => same(normalizeResume(p.resume), normalizeResume(now.resume)))) &&
+      (!now.jobDescription.trim() || SAMPLE_PRESETS.some((p) => p.jobDescription === now.jobDescription));
+    const own = store.read<ApplicantDetails | null>('details', null);
+    return {
+      draft: joining && untouched ? null : now,
+      details: own && Object.values(own).some(Boolean) ? own : null,
+      sessions: store.read('sessions', []),
+      excluded: store.read('excluded', []),
+      master: store.read('master', []),
+      preps: store.read('preps', []),
+      interviews: store.read('interviews', []),
+      keptJobs: store.read('keptJobs', []),
+    };
+  };
+
+  /** Shows one kind of saved work that another device or tab has changed. */
+  const showWork = (name: string, value: unknown) => {
+    if (name === 'sessions') setSavedSessions(value as SavedSession[]);
+    else if (name === 'excluded') setExcludedSkills(value as string[]);
+    else if (name === 'master') setMasterBullets(value as MasterBullet[]);
+    else if (name === 'preps') setPreps(value as Preparation[]);
+    else if (name === 'interviews') setInterviews(value as InterviewPrep[]);
+    else if (name === 'keptJobs') setKeptJobs(value as JobListing[]);
+    else if (name === 'details') setDetails(value as ApplicantDetails);
+  };
+
+  const applyWork = (data: SyncData, before: SyncData, rescued: Draft | null): boolean => {
+    const { draft: nextDraft, ...lists } = data;
+    if (rescued) {
+      const name = splitJobTitle(analyzeResumeAgainstJD(rescued.resume, rescued.jobDescription, new Map(), []).jobTitle).role || 'Tailored Resume';
+      const kept: SavedSession = { ...rescued, id: `sess-${crypto.randomUUID()}`, name, status: 'draft', updatedAt: Date.now() };
+      lists.sessions = [kept, ...lists.sessions];
+    }
+    for (const [name, value] of Object.entries(lists)) {
+      if (value === null || canonical(value) === canonical(before[name as keyof SyncData])) continue;
+      if (!store.write(name, value)) return false;
+      showWork(name, value);
+    }
+    if (nextDraft && canonical(nextDraft) !== canonical(draftNow.current)) {
+      if (!store.write('draft', nextDraft)) return false;
+      const opened = { ...nextDraft, resume: normalizeResume(nextDraft.resume) };
+      draftNow.current = opened;
+      setJobUrl(opened.jobUrl);
+      setJobDescription(opened.jobDescription);
+      setResume(opened.resume);
+      setTemplate(opened.template);
+      setAccentColor(opened.accentColor);
+      resetQueue();
+    }
+    showToast(rescued ? 'Two different resumes were open, so the other one is in Applications' : 'Updated from your other device');
+    return true;
+  };
+
+  const sync = useSync({
+    userId: user.id,
+    pro: user.pro,
+    store,
+    collect: collectWork,
+    apply: applyWork,
+    watch: [jobUrl, jobDescription, resume, template, accentColor, savedSessions, excludedSkills, masterBullets, details, preps, interviews, keptJobs],
+    onNotify: showToast,
+    onFound: () => {
+      // Offered once per device. After that it waits in the account menu.
+      if (!user.pro || showSimilarModal || store.read('syncOffered', false)) return;
+      store.write('syncOffered', true);
+      setShowSync(true);
+    },
+  });
+
+  // Tabs share one browser's storage, so a list changed in one is shown in the others.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      const name = ['sessions', 'excluded', 'master', 'preps', 'interviews', 'keptJobs', 'details'].find((n) => e.key === store.keyFor(n));
+      const value = name && store.read<unknown>(name, null);
+      if (name && value) showWork(name, value);
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [store]);
+
   // Keep the current work across reloads.
   useEffect(() => {
     const save = () =>
@@ -263,14 +357,6 @@ export default function App({ user, onSignOut }: AppProps) {
       window.removeEventListener('pagehide', save);
     };
   }, [persist, jobUrl, jobDescription, resume, template, accentColor]);
-
-  /** Suggestions belong to one resume and job, so a new one of either starts a clean queue. */
-  const resetQueue = useCallback(() => {
-    setStatusMap(new Map());
-    setResolvedSuggestions([]);
-    setAiSuggestions([]);
-    setHistory([]);
-  }, []);
 
   const flashHighlight = useCallback((ids: string[]) => {
     setHighlightedIds(new Set(ids));
@@ -925,6 +1011,8 @@ export default function App({ user, onSignOut }: AppProps) {
 
           <AccountMenu
             user={user}
+            sync={sync}
+            onSync={() => (user.pro || sync.state === 'on' || sync.exists ? setShowSync(true) : setShowUpgrade(true))}
             onUpgrade={() => setShowUpgrade(true)}
             onSignOut={onSignOut}
             onNotify={showToast}
@@ -1438,7 +1526,7 @@ export default function App({ user, onSignOut }: AppProps) {
           onPrepare={(s) => prepare(jobOf(s), normalizeResume(s.resume))}
           onMove={handleUpdateSessionStatus}
           onEdit={(id, change) => {
-            const next = savedSessions.map((s) => (s.id === id ? { ...s, ...change } : s));
+            const next = savedSessions.map((s) => (s.id === id ? { ...s, ...change, editedAt: Date.now() } : s));
             setSavedSessions(next);
             persist('sessions', next);
           }}
@@ -1494,6 +1582,8 @@ export default function App({ user, onSignOut }: AppProps) {
           onNotify={showToast}
         />
       )}
+
+      {showSync && <SyncModal sync={sync} pro={user.pro} onClose={() => setShowSync(false)} onNotify={showToast} />}
 
       {showUpgrade && <UpgradeModal onClose={() => setShowUpgrade(false)} />}
 

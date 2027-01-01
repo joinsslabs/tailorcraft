@@ -3,6 +3,7 @@ export function userStorage(userId: string) {
   const keyFor = (name: string) => `tailorcraftedcv:${userId}:${name}`;
 
   return {
+    keyFor,
     read<T>(name: string, fallback: T, legacyKey?: string): T {
       try {
         let raw = localStorage.getItem(keyFor(name));

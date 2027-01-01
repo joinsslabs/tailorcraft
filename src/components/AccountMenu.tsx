@@ -2,15 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { openBillingPortal, type User } from '../lib/account';
 import { navigate } from '../lib/router';
+import type { SyncState } from '../lib/useSync';
 
 interface AccountMenuProps {
   user: User;
+  sync: SyncState;
+  onSync: () => void;
   onUpgrade: () => void;
   onSignOut: () => Promise<void>;
   onNotify: (msg: string) => void;
 }
 
-export function AccountMenu({ user, onUpgrade, onSignOut, onNotify }: AccountMenuProps) {
+export function AccountMenu({ user, sync, onSync, onUpgrade, onSignOut, onNotify }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -76,6 +79,21 @@ export function AccountMenu({ user, onUpgrade, onSignOut, onNotify }: AccountMen
               <strong>Get Pro</strong>
             </button>
           )}
+          <button
+            type="button"
+            className="export-menu-item"
+            onClick={() => {
+              setOpen(false);
+              onSync();
+            }}
+          >
+            <strong>
+              Sync across devices {!user.pro && <span className="pro-badge-sm">PRO</span>}
+            </strong>
+            {user.pro && sync.state !== 'checking' && (
+              <span>{sync.error ? 'Needs your attention' : sync.state === 'on' ? 'On' : sync.state === 'elsewhere' ? 'In another tab' : sync.exists ? 'Enter your code to join' : 'Off'}</span>
+            )}
+          </button>
           {sub && (
             <button type="button" className="export-menu-item" onClick={run(openBillingPortal)}>
               <strong>Manage or cancel subscription</strong>

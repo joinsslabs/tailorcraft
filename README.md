@@ -2,7 +2,7 @@
 
 Tailor a resume, cover letter and LinkedIn profile to a job description. Every suggested edit is shown as a diff that you accept, edit or reject.
 
-- **App:** React + Vite (`src/`). Scoring, parsing and export run in the browser. Resumes are stored per account in the browser's local storage, never on the server.
+- **App:** React + Vite (`src/`). Scoring, parsing and export run in the browser. Resumes are stored per account in the browser's local storage. Pro users can turn on sync (`src/lib/useSync.ts`): their work is encrypted in the browser with a code the server never receives, and the server stores only that encrypted copy (`sync/{user id}`).
 - **Server:** one Firebase function (`server/`, bundled into `functions/`) with a Firestore database. It handles sign-in, subscriptions, job-link import and job search, and adds the chosen theme to each page. Firebase Hosting serves the other files.
 
 ## Run it locally
