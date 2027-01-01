@@ -1770,15 +1770,18 @@ body,
 }
 
 .grab-hint-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-top: 2px;
-  white-space: nowrap;
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--tint);
+  font-size: 14px;
+  line-height: 1.45;
 }
+.grab-hint-row p { margin: 0; }
+/* Nothing to drag to on a phone. */
+@media (hover: none) { .grab-desktop { display: none; } }
 
 .grab-bookmarklet-link {
   color: var(--primary);
@@ -1954,7 +1957,6 @@ button:disabled { cursor: not-allowed; opacity: 0.55; }
 .exp-meta-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr auto; gap: 6px; }
 .simple-edit-row { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
 .simple-edit-row .input-base { flex: 1 1 90px; width: auto; min-width: 0; }
-.grab-hint-row { flex-wrap: wrap; white-space: normal; }
 
 dialog.modal-card {
   border: 0; padding: 0; color: var(--text-main); background: #fff;
@@ -2023,7 +2025,7 @@ dialog.modal-card::backdrop { background: rgba(18, 28, 66, 0.6); }
 .select-sm { border-radius: 9px; padding: 6px 8px; font-size: 13px; }
 .jd-textarea { border-radius: 14px; padding: 12px; font-size: 13px; }
 .kw-matrix-header { font-size: 13px; }
-.kw-legend, .grab-hint-row { font-size: 12px; }
+.kw-legend { font-size: 12px; }
 .kw-chips { gap: 6px; }
 .kw-chip { font: 500 12.5px var(--sans); border-radius: 99px; padding: 5px 11px; }
 button.kw-chip:disabled { cursor: default; opacity: 1; }

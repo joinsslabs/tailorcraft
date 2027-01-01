@@ -669,12 +669,15 @@ export default function App({ user, onSignOut }: AppProps) {
     persist('sessions', next);
   };
 
+  /** The last link that failed, so the help shows only for that one. */
+  const [blockedUrl, setBlockedUrl] = useState('');
   const handleFetchJobUrl = async () => {
     if (!/^https?:\/\/\S+/i.test(jobUrl.trim())) {
       showToast('Enter a valid http(s) job URL first');
       return;
     }
     setFetchingJob(true);
+    setBlockedUrl('');
     try {
       const data = await api<{ description: string; originalUrl?: string }>(
         `/api/fetch-job?url=${encodeURIComponent(jobUrl.trim())}`
@@ -688,6 +691,7 @@ export default function App({ user, onSignOut }: AppProps) {
           : 'Loaded the job description'
       );
     } catch (err) {
+      setBlockedUrl(jobUrl.trim());
       showToast(err instanceof Error ? err.message : 'Could not fetch URL');
     } finally {
       setFetchingJob(false);
@@ -1095,18 +1099,22 @@ export default function App({ user, onSignOut }: AppProps) {
                       </a>
                     )}
                   </div>
-                  <div className="grab-hint-row">
-                    <span>Site blocked? Drag this to your bookmarks:</span>
-                    <Bookmarklet
-                      href={grabJobBookmarklet}
-                      className="grab-bookmarklet-link"
-                      onCopied={() =>
-                        showToast('Bookmark code copied. Drag the link to your bookmarks bar, or paste it as a bookmark address.')
-                      }
-                    >
-                      Grab JD bookmark
-                    </Bookmarklet>
-                  </div>
+                  {blockedUrl !== '' && blockedUrl === jobUrl.trim() && (
+                    <div className="grab-hint-row" role="status">
+                      <p>That link wouldn’t load. Open the job, copy its text and paste it below.</p>
+                      <p className="grab-desktop">
+                        If this happens often, drag{' '}
+                        <Bookmarklet
+                          href={grabJobBookmarklet}
+                          className="grab-bookmarklet-link"
+                          onCopied={() => showToast('Bookmark code copied. Paste it as the address of a new bookmark.')}
+                        >
+                          Copy job text
+                        </Bookmarklet>{' '}
+                        to your bookmarks bar, then click it on any job page.
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <div className="jd-header-row">
